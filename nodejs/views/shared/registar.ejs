@@ -1,0 +1,275 @@
+<!doctype html>
+<html lang="pt">
+<head>
+  <meta charset="utf-8">
+  <title>Criar Conta</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <link rel="stylesheet" href="/css/theme.css">
+</head>
+<body class='page-registar'>
+  <script>window.__REAL_PATH = '<%= locals.currentUrl || "" %>';</script>
+  <div class="container">
+    <div class="card">
+      <h2>Criar Conta</h2>
+
+      <% if (typeof error !== 'undefined' && error) { %><div class="err"><%= error %></div><% } %>
+      <% if (typeof success !== 'undefined' && success) { %><div class="ok"><%= success %></div><% } %>
+
+      <form method="post" action="/auth/register" enctype="multipart/form-data">
+        <label for="tipo_conta">Tipo de conta</label>
+        <select id="tipo_conta" name="tipo_conta" required>
+          <option value="ALUNO" <%= (typeof tipoConta !== 'undefined' && tipoConta === 'ALUNO') ? 'selected' : '' %>>Aluno</option>
+          <option value="FUNCIONARIO" <%= (typeof tipoConta !== 'undefined' && tipoConta === 'FUNCIONARIO') ? 'selected' : '' %>>Funcionário</option>
+        </select>
+
+        <div id="dados-aluno">
+          <label for="nome_aluno">Nome</label>
+          <input id="nome_aluno" name="nome_aluno" value="<%= typeof nomeAluno !== 'undefined' ? nomeAluno : '' %>">
+
+          <label for="apelido_aluno">Apelido</label>
+          <input id="apelido_aluno" name="apelido_aluno" value="<%= typeof apelidoAluno !== 'undefined' ? apelidoAluno : '' %>">
+
+          <label for="email_aluno">Email</label>
+          <input id="email_aluno" name="email_aluno" type="email" value="<%= typeof emailAluno !== 'undefined' ? emailAluno : '' %>">
+
+          <label for="telefone_aluno">Telemóvel</label>
+          <input id="telefone_aluno" name="telefone_aluno" type="tel" value="<%= typeof telefoneAluno !== 'undefined' ? telefoneAluno : '' %>">
+
+          <label for="morada_aluno">Morada</label>
+          <input id="morada_aluno" name="morada_aluno" value="<%= typeof moradaAluno !== 'undefined' ? moradaAluno : '' %>">
+
+          <label for="curso_aluno_id">Curso pretendido</label>
+          <select id="curso_aluno_id" name="curso_aluno_id">
+            <option value="" disabled hidden <%= (typeof cursoAlunoId === 'undefined' || !cursoAlunoId) ? 'selected' : '' %>>Seleciona um curso</option>
+            <% if (typeof cursosDisponiveis !== 'undefined') { cursosDisponiveis.forEach(function(curso) { %>
+              <option value="<%= curso._id %>" <%= (typeof cursoAlunoId !== 'undefined' && cursoAlunoId == curso._id) ? 'selected' : '' %>>
+                <%= curso.nome %>
+              </option>
+            <% }); } %>
+          </select>
+
+          <label for="foto_aluno">Fotografia</label>
+          <input id="foto_aluno" class="file-native-input" name="foto_aluno" type="file" accept="image/jpeg,image/png,image/webp" aria-describedby="foto_aluno_help foto_aluno_nome">
+          <div class="file-picker">
+            <label for="foto_aluno" class="file-picker-btn">Escolher ficheiro</label>
+            <span id="foto_aluno_nome" class="file-picker-name" aria-live="polite">Nenhum ficheiro selecionado</span>
+          </div>
+          <input id="foto_aluno_cortada" name="foto_aluno_cortada" type="hidden" value="">
+          <div id="foto_preview_wrap" class="foto-preview-wrap" hidden>
+            <canvas id="foto_preview_canvas" class="foto-preview-canvas" width="96" height="96" aria-label="Pré-visualização da fotografia final"></canvas>
+            <div class="foto-preview-controls">
+              <p class="foto-preview-tip">Pré-visualização da foto de perfil. Arrasta para ajustar e usa a roda do rato para zoom.</p>
+              <button id="foto_reset" type="button" class="action-btn action-secondary">Repor enquadramento</button>
+            </div>
+          </div>
+          <small id="foto_aluno_help" style="display:block;margin-top:4px;font-size:10px;color:#64748b;">Formatos permitidos: JPG, PNG ou WebP. Tamanho máximo: 2MB.</small>
+        </div>
+
+        <label for="login">Login</label>
+        <input id="login" name="login" required value="<%= typeof loginVal !== 'undefined' ? loginVal : '' %>">
+
+        <label for="pwd1">Password</label>
+        <input id="pwd1" name="pwd1" type="password" required>
+
+        <label for="pwd2">Repetir password</label>
+        <input id="pwd2" name="pwd2" type="password" required>
+
+        <button type="submit">Criar conta</button>
+      </form>
+
+      <p class="link">
+        <a href="/auth/login" class="back-btn">← Voltar ao login</a>
+      </p>
+    </div>
+  </div>
+</body>
+<script>
+  (function () {
+    const tipoConta = document.getElementById('tipo_conta');
+    const blocoAluno = document.getElementById('dados-aluno');
+    const nome = document.getElementById('nome_aluno');
+    const apelido = document.getElementById('apelido_aluno');
+    const email = document.getElementById('email_aluno');
+    const telefone = document.getElementById('telefone_aluno');
+    const morada = document.getElementById('morada_aluno');
+    const curso = document.getElementById('curso_aluno_id');
+    const foto = document.getElementById('foto_aluno');
+    const fotoNome = document.getElementById('foto_aluno_nome');
+    const fotoCortada = document.getElementById('foto_aluno_cortada');
+    const fotoPreviewWrap = document.getElementById('foto_preview_wrap');
+    const fotoPreviewCanvas = document.getElementById('foto_preview_canvas');
+    const fotoReset = document.getElementById('foto_reset');
+    const fotoExportCanvas = document.createElement('canvas');
+    fotoExportCanvas.width = 600;
+    fotoExportCanvas.height = 600;
+
+    let imagemSelecionada = null;
+    let zoom = 100;
+    let posX = 0;
+    let posY = 0;
+    let aArrastar = false;
+    let startDragX = 0;
+    let startDragY = 0;
+    let startPosX = 0;
+    let startPosY = 0;
+
+    if (!tipoConta || !blocoAluno || !nome || !apelido || !email || !telefone || !morada || !curso || !foto || !fotoNome || !fotoCortada || !fotoPreviewWrap || !fotoPreviewCanvas || !fotoReset) {
+      return;
+    }
+
+    function clamp(valor, min, max) {
+      return Math.min(max, Math.max(min, valor));
+    }
+
+    function atualizarCamposAluno() {
+      const isAluno = tipoConta.value === 'ALUNO';
+      blocoAluno.style.display = isAluno ? 'block' : 'none';
+      nome.required = isAluno;
+      apelido.required = isAluno;
+      email.required = isAluno;
+      telefone.required = isAluno;
+      morada.required = isAluno;
+      curso.required = isAluno;
+      foto.required = isAluno;
+    }
+
+    function resetarAjustesFoto() {
+      zoom = 100;
+      posX = 0;
+      posY = 0;
+    }
+
+    function calcularEnquadramento(tamanho) {
+      const largura = imagemSelecionada.naturalWidth || imagemSelecionada.width;
+      const altura = imagemSelecionada.naturalHeight || imagemSelecionada.height;
+      const baseScale = Math.max(tamanho / largura, tamanho / altura);
+      const escala = baseScale * (zoom / 100);
+      const drawW = largura * escala;
+      const drawH = altura * escala;
+
+      const limiteX = Math.max(0, (drawW - tamanho) / 2);
+      const limiteY = Math.max(0, (drawH - tamanho) / 2);
+      const deslocX = (posX / 100) * limiteX;
+      const deslocY = (posY / 100) * limiteY;
+
+      const dx = (tamanho - drawW) / 2 + deslocX;
+      const dy = (tamanho - drawH) / 2 + deslocY;
+
+      return { dx, dy, drawW, drawH };
+    }
+
+    function desenharCanvas(canvas) {
+      const ctx = canvas.getContext('2d');
+      if (!ctx || !imagemSelecionada) return;
+      const size = canvas.width;
+      const frame = calcularEnquadramento(size);
+      ctx.clearRect(0, 0, size, size);
+      ctx.fillStyle = '#ffffff';
+      ctx.fillRect(0, 0, size, size);
+      ctx.drawImage(imagemSelecionada, frame.dx, frame.dy, frame.drawW, frame.drawH);
+    }
+
+    function atualizarPreVisualizacaoFinal() {
+      if (!imagemSelecionada) {
+        fotoPreviewWrap.hidden = true;
+        fotoCortada.value = '';
+        return;
+      }
+      fotoPreviewWrap.hidden = false;
+      desenharCanvas(fotoPreviewCanvas);
+      desenharCanvas(fotoExportCanvas);
+      fotoCortada.value = fotoExportCanvas.toDataURL('image/jpeg', 0.92);
+    }
+
+    function atualizarNomeFicheiro() {
+      if (foto.files && foto.files.length > 0) {
+        fotoNome.textContent = foto.files[0].name;
+      } else {
+        fotoNome.textContent = 'Nenhum ficheiro selecionado';
+      }
+    }
+
+    function carregarImagemSelecionada() {
+      if (!foto.files || foto.files.length === 0) {
+        imagemSelecionada = null;
+        fotoCortada.value = '';
+        fotoPreviewWrap.hidden = true;
+        return;
+      }
+      const ficheiro = foto.files[0];
+      if (!/^image\/(jpeg|png|webp)$/i.test(ficheiro.type)) {
+        imagemSelecionada = null;
+        fotoCortada.value = '';
+        fotoPreviewWrap.hidden = true;
+        return;
+      }
+      const reader = new FileReader();
+      reader.onload = function () {
+        const img = new Image();
+        img.onload = function () {
+          imagemSelecionada = img;
+          resetarAjustesFoto();
+          atualizarPreVisualizacaoFinal();
+        };
+        img.src = String(reader.result || '');
+      };
+      reader.readAsDataURL(ficheiro);
+    }
+
+    tipoConta.addEventListener('change', atualizarCamposAluno);
+    foto.addEventListener('change', function () {
+      atualizarNomeFicheiro();
+      carregarImagemSelecionada();
+    });
+    fotoReset.addEventListener('click', function () {
+      resetarAjustesFoto();
+      atualizarPreVisualizacaoFinal();
+    });
+
+    fotoPreviewCanvas.addEventListener('pointerdown', function (event) {
+      if (!imagemSelecionada) return;
+      aArrastar = true;
+      startDragX = event.clientX;
+      startDragY = event.clientY;
+      startPosX = posX;
+      startPosY = posY;
+      fotoPreviewCanvas.classList.add('is-dragging');
+      try { fotoPreviewCanvas.setPointerCapture(event.pointerId); } catch (e) {}
+    });
+
+    fotoPreviewCanvas.addEventListener('pointermove', function (event) {
+      if (!aArrastar || !imagemSelecionada) return;
+      const rect = fotoPreviewCanvas.getBoundingClientRect();
+      const sensX = rect.width > 0 ? (event.clientX - startDragX) / rect.width : 0;
+      const sensY = rect.height > 0 ? (event.clientY - startDragY) / rect.height : 0;
+      posX = Math.round(clamp(startPosX + sensX * 200, -100, 100));
+      posY = Math.round(clamp(startPosY + sensY * 200, -100, 100));
+      atualizarPreVisualizacaoFinal();
+    });
+
+    function terminarArrasto() {
+      aArrastar = false;
+      fotoPreviewCanvas.classList.remove('is-dragging');
+    }
+
+    fotoPreviewCanvas.addEventListener('pointerup', terminarArrasto);
+    fotoPreviewCanvas.addEventListener('pointercancel', terminarArrasto);
+    fotoPreviewCanvas.addEventListener('pointerleave', function () {
+      if (aArrastar) terminarArrasto();
+    });
+
+    fotoPreviewCanvas.addEventListener('wheel', function (event) {
+      if (!imagemSelecionada) return;
+      event.preventDefault();
+      const delta = event.deltaY < 0 ? 4 : -4;
+      zoom = clamp(zoom + delta, 100, 250);
+      atualizarPreVisualizacaoFinal();
+    }, { passive: false });
+
+    atualizarCamposAluno();
+    atualizarNomeFicheiro();
+    fotoPreviewWrap.hidden = true;
+  }());
+</script>
+<script src="/js/dynamic-nav.js"></script>
+</html>

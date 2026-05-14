@@ -1,0 +1,295 @@
+<!DOCTYPE html>
+<html lang="pt-PT">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Disciplinas | Sistema de Gestão</title>
+  <link rel="stylesheet" href="/css/theme.css">
+</head>
+<body class="page-disciplinas">
+  <div class="container">
+    <%- include('partials/header', {
+      title: 'Disciplinas',
+      showBackButton: true,
+      showNotifications: false,
+      showLogout: false,
+      user: user || null
+    }) %>
+
+    <div class="main">
+      <div class="card">
+        <% if (user && (user.grupo || user.grupo_nome)) { %>
+          <% const userGroup = String(user.grupo || user.grupo_nome).trim().toUpperCase(); %>
+          <% if (userGroup === 'GESTOR') { %>
+            <div class="form-section">
+              <h3>Criar Nova Disciplina</h3>
+              <form id="createDisciplinaForm" onsubmit="handleCreateDisciplina(event)">
+                <div class="form-group">
+                  <label>Nome da Disciplina</label>
+                  <input type="text" name="nome" required placeholder="Nome da disciplina">
+                </div>
+                <div class="form-group">
+                  <label>Descrição (opcional)</label>
+                  <textarea name="descricao" rows="3" placeholder="Descreva brevemente a disciplina"></textarea>
+                </div>
+                <button type="submit" class="btn action-btn approve">Criar Disciplina</button>
+              </form>
+            </div>
+          <% } %>
+        <% } %>
+
+        <% if (disciplinas && disciplinas.length > 0) { %>
+          <div class="table-section">
+            <div class="table-wrapper">
+              <table class="disciplinas-table">
+                <thead>
+                  <tr>
+                    <th scope="col">ID</th>
+                    <th scope="col">Nome</th>
+                    <th scope="col">Submetido Por</th>
+                    <th scope="col">Data</th>
+                    <% if (user && (user.grupo || user.grupo_nome)) { %>
+                      <% const userGroup = String(user.grupo || user.grupo_nome).trim().toUpperCase(); %>
+                      <% if (userGroup === 'GESTOR') { %>
+                        <th scope="col">Ações</th>
+                      <% } %>
+                    <% } %>
+                  </tr>
+                </thead>
+                <tbody>
+                  <% const userGroup = user && (user.grupo || user.grupo_nome) ? String(user.grupo || user.grupo_nome).trim().toUpperCase() : ''; %>
+                  <% disciplinas.forEach(disc => { %>
+                    <tr>
+                      <td><%= disc._id %></td>
+                      <td><strong><%= disc.nome %></strong></td>
+                      <td>
+                        <% if (userGroup === 'GESTOR' && disc.submetido_por) { %>
+                          <a href="/alunos_admin?q=<%= encodeURIComponent(disc.submetido_por) %>&open_login=<%= encodeURIComponent(disc.submetido_por) %>" class="submitted-by-link">
+                            <%= disc.submetido_por %>
+                          </a>
+                        <% } else { %>
+                          <%= disc.submetido_por || 'Sistema' %>
+                        <% } %>
+                      </td>
+                      <td>
+                        <% if (disc.submetido_em) { %>
+                          <%= new Date(disc.submetido_em).toLocaleDateString('pt-PT') %>
+                        <% } else { %>
+                          <span style="color: #64748b;">Data não disponível</span>
+                        <% } %>
+                      </td>
+                      <% if (userGroup === 'GESTOR') { %>
+                        <td>
+                          <button class="action-btn delete" onclick="if(confirm('Tem certeza que deseja eliminar esta disciplina?')) deleteDiscipline('<%= disc._id %>');">Eliminar</button>
+                        </td>
+                      <% } %>
+                    </tr>
+                  <% }); %>
+                </tbody>
+              </table>
+            </div>
+          </div>
+        <% } else { %>
+          <div class="alert err">
+            Nenhuma disciplina disponível no momento.
+          </div>
+        <% } %>
+      </div>
+    </div>
+  </div>
+
+  <style>
+    .form-section {
+      margin-top: 24px;
+      padding: 20px;
+      background: var(--card);
+      border-radius: 12px;
+      box-shadow: 0 4px 6px rgba(0, 0, 0, 0.1);
+    }
+
+    .form-section h3 {
+      margin-bottom: 16px;
+      color: #0f172a;
+      font-size: 1.5rem;
+      padding-bottom: 8px;
+      border-bottom: 2px solid #2fb3e2;
+    }
+
+    .form-group {
+      margin-bottom: 16px;
+    }
+
+    .form-group label {
+      display: block;
+      margin-bottom: 8px;
+      color: #334155;
+      font-weight: 600;
+      font-size: 14px;
+    }
+
+    .form-group input,
+    .form-group textarea,
+    .form-group select {
+      width: 100%;
+      padding: 12px 14px;
+      border: 1px solid #cbd5e1;
+      border-radius: 8px;
+      font-size: 14px;
+      font-family: inherit;
+      background: #fff;
+      transition: all 0.2s ease;
+    }
+
+    .form-group input:focus,
+    .form-group textarea:focus,
+    .form-group select:focus {
+      outline: none;
+      border-color: #2fb3e2;
+      box-shadow: 0 0 0 3px rgba(46, 179, 226, 0.25);
+    }
+
+    .form-group textarea {
+      resize: vertical;
+      min-height: 80px;
+    }
+
+    .table-section {
+      margin-top: 24px;
+    }
+
+    .table-wrapper {
+      overflow-x: auto;
+      border-radius: 12px;
+      overflow: hidden;
+      box-shadow: 0 4px 6px rgba(0, 0, 0, 0.1);
+    }
+
+    .disciplinas-table {
+      width: 100%;
+      border-collapse: collapse;
+      background: white;
+    }
+
+    .disciplinas-table th,
+    .disciplinas-table td {
+      padding: 14px 16px;
+      text-align: left;
+      border-bottom: 1px solid #e2e8f0;
+    }
+
+    .disciplinas-table th {
+      background-color: #f8fafc;
+      font-weight: 600;
+      color: #475569;
+      text-transform: uppercase;
+      font-size: 13px;
+      letter-spacing: 0.5px;
+    }
+
+    .disciplinas-table tbody tr {
+      border-bottom: 1px solid #f1f5f9;
+    }
+
+    .disciplinas-table tbody tr:hover {
+      background-color: #f8fafc;
+    }
+
+    .disciplinas-table tbody tr:nth-child(even) {
+      background-color: #f8fafc;
+    }
+
+    .action-btn.delete {
+      background: linear-gradient(135deg, #ef4444 0%, #dc2626 100%);
+      padding: 8px 12px;
+      border-radius: 6px;
+      font-size: 13px;
+      font-weight: 600;
+      transition: all 0.2s ease;
+    }
+
+    .action-btn.delete:hover {
+      transform: translateY(-2px);
+      box-shadow: 0 4px 8px rgba(239, 68, 68, 0.3);
+    }
+
+    .btn {
+      display: inline-block;
+      padding: 12px 24px;
+      background: linear-gradient(135deg, #005fb8 0%, #004a95 100%);
+      color: white;
+      border: none;
+      border-radius: 8px;
+      font-size: 14px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: all 0.2s ease;
+      text-decoration: none;
+    }
+
+    .btn:hover {
+      transform: translateY(-2px);
+      box-shadow: 0 4px 8px rgba(0, 95, 184, 0.3);
+    }
+
+    .btn:active {
+      transform: translateY(0);
+    }
+  </style>
+
+  <script>
+    function deleteDiscipline(id) {
+      if (confirm('Tem certeza que deseja eliminar esta disciplina? Esta ação não pode ser desfeita.')) {
+        fetch(`/api/disciplinas/${id}`, {
+          method: 'DELETE',
+          headers: {
+            'Content-Type': 'application/json',
+          }
+        })
+        .then(response => {
+          if (response.ok) {
+            // Recarrega a página para refletir as mudanças
+            window.location.reload();
+          } else {
+            return response.json().then(err => {
+              throw new Error(err.error || 'Erro ao eliminar disciplina');
+            });
+          }
+        })
+        .catch(error => {
+          alert('Erro: ' + error.message);
+        });
+      }
+    }
+
+    function handleCreateDisciplina(event) {
+      event.preventDefault();
+      const form = document.getElementById('createDisciplinaForm');
+      const formData = new FormData(form);
+      const data = {
+        nome: formData.get('nome'),
+        descricao: formData.get('descricao')
+      };
+
+      fetch('/api/disciplinas', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json'
+        },
+        body: JSON.stringify(data)
+      })
+      .then(response => {
+        if (response.ok) {
+          window.location.href = '/disciplinas';
+        } else {
+          return response.json().then(err => {
+            throw new Error(err.error || 'Erro ao criar disciplina');
+          });
+        }
+      })
+      .catch(error => {
+        alert('Erro: ' + error.message);
+      });
+    }
+  </script>
+</body>
+</html>

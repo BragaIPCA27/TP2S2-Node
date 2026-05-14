@@ -1,0 +1,133 @@
+<!DOCTYPE html>
+<html lang="pt-PT">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Cursos | Sistema de Gestão</title>
+  <link rel="stylesheet" href="/css/theme.css">
+</head>
+<body class="page-cursos">
+  <div class="container">
+    <%- include('partials/header', { title: 'Cursos Disponíveis', showBackButton: true, showNotifications: false, showLogout: false, user: user || null }) %>
+
+    <div class="main">
+      <% if (user && user.grupo === 'GESTOR') { %>
+        <div class="card">
+          <div class="form-section">
+            <h3>Adicionar Novo Curso</h3>
+
+            <% if (typeof error !== 'undefined' && error) { %><div class="err"><%= error %></div><% } %>
+            <% if (typeof success !== 'undefined' && success) { %><div class="ok"><%= success %></div><% } %>
+
+            <form method="post" action="/admin/cursos">
+              <div class="form-group">
+                <div class="field-stack">
+                  <input name="nome" type="text" placeholder="Nome do curso" required>
+                  <textarea name="descricao" placeholder="Descrição do curso (opcional)"></textarea>
+                </div>
+                <button type="submit" name="add_curso">Adicionar</button>
+              </div>
+            </form>
+          </div>
+        </div>
+      <% } %>
+
+      <div class="card">
+        <div class="table-section">
+          <h3>Lista de Cursos</h3>
+          <div class="search-bar cursos-filter-bar">
+            <div class="filter-field-grow-220">
+              <label for="search_curso_shared" class="filter-label-compact">Filtrar por curso</label>
+              <select id="search_curso_shared" onchange="filtrarCursosShared()">
+                <option value="">- Todos os cursos -</option>
+                <% if (typeof cursos !== 'undefined') { cursos.forEach(function(curso) { %>
+                  <option value="<%= (curso.nome || '').toLowerCase() %>"><%= curso.nome %></option>
+                <% }); } %>
+              </select>
+            </div>
+            <button type="button" class="btn-sm btn-neutral btn-align-bottom" onclick="document.getElementById('search_curso_shared').value='';filtrarCursosShared();">Limpar</button>
+          </div>
+          <div id="sem-cursos-filtro-shared" class="empty-filter-message">Nenhum curso corresponde ao filtro.</div>
+          <div class="table-wrapper">
+            <table>
+              <thead>
+                <tr>
+                  <th>ID</th>
+                  <th>Nome</th>
+                  <th>Descrição</th>
+                  <th>Submetido por</th>
+                  <th>Data de Submissão</th>
+                  <% if (user && user.grupo === 'GESTOR') { %><th>Ações</th><% } %>
+                </tr>
+              </thead>
+              <tbody>
+                <% if (typeof cursos !== 'undefined') { cursos.forEach(function(r) { %>
+                  <tr class="curso-item" data-curso="<%= (r.nome || '').toLowerCase() %>">
+                    <td data-label="ID"><%= r._id %></td>
+                    <td data-label="Nome"><%= r.nome %></td>
+                    <td data-label="Descrição" class="description-cell">
+                      <% var descricaoCurso = (r.descricao || '').trim(); %>
+                      <% if (descricaoCurso !== '') { %>
+                        <div class="description-text"><%= descricaoCurso %></div>
+                      <% } else { %>
+                        <em class="text-muted">Sem descrição</em>
+                      <% } %>
+                    </td>
+                    <td data-label="Submetido por (utilizador)">
+                      <% var submetidoPor = (r.submetido_por || '').trim(); %>
+                      <% if (submetidoPor !== '' && submetidoPor !== '-') { %>
+                        <a href="/api/users?q=<%= encodeURIComponent(submetidoPor) %>" class="submitted-by-link"><%= submetidoPor %></a>
+                      <% } else { %>
+                        -
+                      <% } %>
+                    </td>
+                    <td data-label="Data de Submissão">
+                      <span class="meta-small"><%= r.submetido_em ? new Date(r.submetido_em).toLocaleString('pt-PT') : '-' %></span>
+                    </td>
+                    <% if (user && user.grupo === 'GESTOR') { %>
+                      <td data-label="Ações">
+                        <div class="cursos-action-btns">
+                          <a class="action-btn edit" href="/admin/cursos?edit_curso=<%= r._id %>">Editar</a>
+                          <form method="post" action="/admin/cursos/<%= r._id %>/delete" class="inline-delete-form" onsubmit="return confirm('Tem a certeza que deseja excluir este curso?');">
+                            <button type="submit" class="action-btn action-btn-remove">Excluir</button>
+                          </form>
+                        </div>
+                      </td>
+                    <% } %>
+                  </tr>
+                <% }); } %>
+                <% if (!cursos || cursos.length === 0) { %>
+                  <tr>
+                    <td colspan="<%= (user && user.grupo === 'GESTOR') ? 6 : 5 %>" class="empty-state">
+                      <p>Nenhum curso registado</p>
+                    </td>
+                  </tr>
+                <% } %>
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <%- include('partials/sidebar') %>
+  </div>
+
+  <script>
+    function filtrarCursosShared() {
+      const cursoSel = document.getElementById('search_curso_shared').value.trim();
+      const rows = document.querySelectorAll('tr.curso-item');
+      let visiveis = 0;
+
+      rows.forEach(row => {
+        const curso = row.dataset.curso || '';
+        const match = !cursoSel || curso === cursoSel;
+        row.style.display = match ? '' : 'none';
+        if (match) visiveis++;
+      });
+
+      document.getElementById('sem-cursos-filtro-shared').style.display = visiveis === 0 && rows.length > 0 ? 'block' : 'none';
+    }
+  </script>
+</body>
+</html>

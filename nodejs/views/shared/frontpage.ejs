@@ -1,0 +1,170 @@
+<!doctype html>
+<html lang="pt">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>IPCA - Oferta Formativa</title>
+  <link rel="stylesheet" href="/css/theme.css">
+</head>
+<body class="page-front">
+  <script>window.__REAL_PATH = '<%= locals.currentUrl || "" %>';</script>
+  <div class="front-glow front-glow-left" aria-hidden="true"></div>
+  <div class="front-glow front-glow-right" aria-hidden="true"></div>
+
+  <header class="front-header">
+    <div class="container front-header-inner">
+      <a class="front-brand" href="/" aria-label="Página inicial pública">
+        <img class="logo" src="/img/logo.png" alt="Logótipo da universidade">
+      </a>
+      <nav class="front-actions" aria-label="Ações de acesso">
+        <a class="front-link" href="/auth/register">Criar conta</a>
+        <a class="front-btn" href="/auth/login">Entrar</a>
+      </nav>
+    </div>
+  </header>
+
+  <main>
+    <section class="front-hero container">
+      <div class="front-hero-copy">
+        <p class="front-eyebrow">Instituto Politécnico do Cávado e do Ave</p>
+        <h1>Explora a nossa oferta de cursos e começa o teu percurso académico.</h1>
+        <p class="front-intro">
+          Esta plataforma reúne informação essencial sobre os cursos, áreas de estudo e disciplinas disponíveis.
+          Consulta os detalhes, compara opções e entra para gerir matrículas, pautas e o teu plano de estudos.
+        </p>
+        <div class="front-hero-cta">
+          <a class="front-btn" href="/auth/login">Aceder à plataforma</a>
+          <a class="front-link" href="#cursos">Ver cursos</a>
+        </div>
+      </div>
+
+      <aside class="front-stats" aria-label="Resumo da oferta formativa">
+        <article class="front-stat-card">
+          <span class="front-stat-value"><%= totais.cursos %></span>
+          <span class="front-stat-label">Cursos disponíveis</span>
+        </article>
+        <article class="front-stat-card">
+          <span class="front-stat-value"><%= totais.disciplinas %></span>
+          <span class="front-stat-label">Disciplinas associadas</span>
+        </article>
+        <article class="front-stat-card front-stat-note">
+          <span class="front-stat-label">Ensino orientado à prática</span>
+          <p>Formação com foco em competências técnicas, projetos reais e preparação para o mercado de trabalho.</p>
+        </article>
+      </aside>
+    </section>
+
+    <section class="container front-about">
+      <h2>Sobre a universidade</h2>
+      <p>
+        O IPCA promove um ensino superior próximo, inovador e alinhado com as necessidades da sociedade.
+        A nossa comunidade académica combina rigor científico com ligação às empresas e instituições da região.
+      </p>
+      <p>
+        Através desta plataforma, estudantes e candidatos podem acompanhar cursos, disciplinas e processos académicos
+        num único local, com uma experiência simples e clara.
+      </p>
+    </section>
+
+    <section class="container front-courses" id="cursos">
+      <div class="front-courses-head">
+        <h2>Cursos em destaque</h2>
+        <p>Seleciona um curso para conhecer a descrição e algumas disciplinas do plano de estudos.</p>
+      </div>
+
+      <% if (listaCursos && listaCursos.length > 0) { %>
+        <div class="front-course-picker-wrap">
+          <label for="front-course-picker">Escolhe um curso</label>
+          <select id="front-course-picker" class="front-course-picker" aria-controls="front-courses-grid">
+            <option value="" selected disabled hidden>Seleciona um curso...</option>
+            <option value="__all__">Mostrar todos</option>
+            <% listaCursos.forEach(function(curso) { %>
+              <option value="<%= curso._id %>"><%= curso.nome %></option>
+            <% }); %>
+          </select>
+        </div>
+
+        <p class="front-course-select-hint" id="front-course-select-hint">Os cursos ficam visíveis após seleção.</p>
+
+        <div class="front-courses-grid" id="front-courses-grid">
+          <% listaCursos.forEach(function(curso) {
+            var disciplinasSem1 = curso.disciplinas && curso.disciplinas[1] ? curso.disciplinas[1] : [];
+            var disciplinasSem2 = curso.disciplinas && curso.disciplinas[2] ? curso.disciplinas[2] : [];
+            var temDisciplinas = disciplinasSem1.length > 0 || disciplinasSem2.length > 0;
+          %>
+            <article class="front-course-card is-hidden" data-course-id="<%= curso._id %>">
+              <h3><%= curso.nome %></h3>
+
+              <% if (curso.descricao && curso.descricao !== '') { %>
+                <p class="front-course-desc"><%= curso.descricao %></p>
+              <% } else { %>
+                <p class="front-course-desc">Descrição em atualização.</p>
+              <% } %>
+
+              <% if (temDisciplinas) { %>
+                <h4>Disciplinas</h4>
+                <% if (disciplinasSem1.length > 0) { %>
+                  <p class="front-semester-title">1.º semestre</p>
+                  <ul>
+                    <% disciplinasSem1.forEach(function(disc) { %>
+                      <li><%= disc %></li>
+                    <% }); %>
+                  </ul>
+                <% } %>
+
+                <% if (disciplinasSem2.length > 0) { %>
+                  <p class="front-semester-title">2.º semestre</p>
+                  <ul>
+                    <% disciplinasSem2.forEach(function(disc) { %>
+                      <li><%= disc %></li>
+                    <% }); %>
+                  </ul>
+                <% } %>
+              <% } else { %>
+                <p class="front-no-disc">Sem disciplinas associadas de momento.</p>
+              <% } %>
+            </article>
+          <% }); %>
+        </div>
+      <% } else { %>
+        <p class="front-empty">De momento não existem cursos disponíveis para apresentar.</p>
+      <% } %>
+    </section>
+  </main>
+  <script>
+    (function () {
+      const picker = document.getElementById('front-course-picker');
+      const hint = document.getElementById('front-course-select-hint');
+      if (!picker) return;
+
+      const cards = document.querySelectorAll('.front-course-card[data-course-id]');
+
+      function applyCourseFilter() {
+        const selected = picker.value;
+        const showAll = selected === '__all__';
+        let visibleCount = 0;
+
+        cards.forEach(function (card) {
+          const isMatch = showAll || (selected !== '' && card.getAttribute('data-course-id') == selected);
+          card.classList.toggle('is-hidden', !isMatch);
+          if (isMatch) visibleCount++;
+        });
+
+        if (hint) {
+          if (showAll) {
+            hint.textContent = 'A mostrar todos os cursos disponíveis.';
+          } else {
+            hint.textContent = visibleCount > 0
+              ? 'Curso selecionado. Podes escolher outro a qualquer momento.'
+              : 'Os cursos ficam visíveis após seleção.';
+          }
+        }
+      }
+
+      picker.addEventListener('change', applyCourseFilter);
+      applyCourseFilter();
+    })();
+  </script>
+  <script src="/js/dynamic-nav.js"></script>
+</body>
+</html>

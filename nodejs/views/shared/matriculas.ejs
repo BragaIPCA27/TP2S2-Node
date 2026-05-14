@@ -1,0 +1,127 @@
+<!DOCTYPE html>
+<html lang="pt-PT">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Minhas Matrículas | Sistema de Gestão</title>
+  <link rel="stylesheet" href="/css/theme.css">
+</head>
+<body class="page-matriculas">
+  <div class="container">
+    <%- include('partials/header', { title: 'Minhas Matrículas', showBackButton: true, showNotifications: false, showLogout: false }) %>
+
+    <div class="main">
+      <div class="card">
+
+    <% if (matriculas && matriculas.length > 0) { %>
+      <table class="table">
+        <thead>
+          <tr>
+            <th>Curso</th>
+            <th>Aluno</th>
+            <th>Status</th>
+            <th>Data de Inscrição</th>
+            <% if (user && user.grupo === 'GESTOR') { %>
+              <th>Ações</th>
+            <% } %>
+          </tr>
+        </thead>
+        <tbody>
+          <% matriculas.forEach(mat => { %>
+            <tr>
+              <td><strong><%= mat.curso_nome || 'Curso ' + mat.curso_id %></strong></td>
+              <td><%= mat.login %></td>
+              <td>
+                <span class="status-pill status-<%= mat.status.toLowerCase() %>">
+                  <%= mat.status === 'APPROVED' ? '✓ Aprovada' : mat.status === 'PENDING' ? '⏳ Pendente' : '✗ Rejeitada' %>
+                </span>
+              </td>
+              <td><%= new Date(mat.created_at).toLocaleDateString('pt-PT') %></td>
+              <% if (user && user.grupo === 'GESTOR') { %>
+                <td>
+                  <% if (mat.status === 'PENDING') { %>
+                    <button class="action-btn approve" onclick="approveTemplate('<%= mat._id %>');">Aprovar</button>
+                    <button class="action-btn delete" onclick="rejectTemplate('<%= mat._id %>');">Rejeitar</button>
+                  <% } %>
+                </td>
+              <% } %>
+            </tr>
+          <% }); %>
+        </tbody>
+      </table>
+        <% } else { %>
+          <div class="alert err">
+            Nenhuma matrícula encontrada.
+          </div>
+        <% } %>
+      </div>
+
+    <% if (user && user.grupo === 'ALUNO') { %>
+      <div class="form-section">
+        <h3>Inscrever em Novo Curso</h3>
+        <form method="POST" action="/api/matriculas">
+          <div class="form-group">
+            <label>Selecione um Curso</label>
+            <select name="curso_id" required>
+              <option value="">-- Escolha um curso --</option>
+              <% if (disponiveisParaMatricula && disponiveisParaMatricula.length > 0) { %>
+                <% disponiveisParaMatricula.forEach(curso => { %>
+                  <option value="<%= curso._id %>"><%= curso.nome %></option>
+                <% }); %>
+              <% } %>
+            </select>
+          </div>
+          <button type="submit" class="btn action-btn approve">Inscrever</button>
+        </form>
+      </div>
+        </div>
+      <% } %>
+    </div>
+    <%- include('partials/sidebar') %>
+  </div>
+
+  <style>
+    .status-pill {
+      display: inline-block;
+      padding: 6px 12px;
+      border-radius: 20px;
+      font-size: 0.9rem;
+      font-weight: 500;
+    }
+
+    .status-approved {
+      background: var(--success);
+      color: white;
+    }
+
+    .status-pending {
+      background: #f59e0b;
+      color: white;
+    }
+
+    .status-rejected {
+      background: var(--danger);
+      color: white;
+    }
+
+    .form-section {
+      margin-top: 40px;
+      padding: 20px;
+      background: var(--card);
+      border-radius: 10px;
+    }
+
+    .form-section h3 {
+      margin-bottom: 20px;
+    }
+
+    select {
+      width: 100%;
+      padding: 11px 13px;
+      border: 1px solid #cbd5e1;
+      border-radius: 10px;
+      font-family: inherit;
+    }
+  </style>
+</body>
+</html>

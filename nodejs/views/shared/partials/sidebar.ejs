@@ -1,0 +1,20 @@
+<div class="sidebar">
+  <div class="card">
+    <div class="user-info">
+      <% if (locals.user) { %>
+        <% var perfil = locals.userPerfil || {}; %>
+        <% if (perfil.foto_path) { %>
+          <img class="profile-photo" src="<%= perfil.foto_path %>" alt="Fotografia de perfil">
+        <% } %>
+        <% if (perfil.nome) { %><strong>Nome:</strong> <%= perfil.nome %><br><% } %>
+        <% if (perfil.email) { %><strong>Email:</strong> <%= perfil.email %><br><% } %>
+        <% if (perfil.telefone) { %><strong>Telefone:</strong> <%= perfil.telefone %><br><% } %>
+        <% if (perfil.morada) { %><strong>Morada:</strong> <%= perfil.morada %><br><% } %>
+        <strong>Tipo de utilizador:</strong>
+        <% var tipoUtilizador = locals.user.grupo === 'GESTOR' ? 'Gestor' : (locals.user.grupo === 'FUNCIONARIO' ? 'Funcionário' : 'Aluno'); %>
+        <%= tipoUtilizador %><br>
+        <strong>Utilizador:</strong> <%= locals.user.login %>
+      <% } %>
+    </div>
+  </div>
+</div>

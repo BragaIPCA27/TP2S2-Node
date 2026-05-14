@@ -1,0 +1,191 @@
+<script>window.__REAL_PATH = '<%= locals.currentUrl || "" %>';</script>
+<div class="header">
+  <div class="header-left">
+    <a href="/" aria-label="Ir para o menu principal">
+      <img class="logo" src="/img/logo.png" alt="Logótipo da escola">
+    </a>
+    <h2><%= typeof title !== 'undefined' ? title : 'Menu principal' %></h2>
+  </div>
+  <div class="header-actions">
+    <% if (locals.showBackButton) { %>
+      <a href="/" class="back-btn">← Voltar</a>
+    <% } %>
+    <% if (locals.showNotifications !== false && locals.user && ['ALUNO', 'FUNCIONARIO'].includes(locals.user.grupo)) { %>
+      <details class="notifications-dropdown"<%= locals.notificationsOpen ? ' open' : '' %>>
+        <summary class="notification-bell<%= locals.notificationsCount > 0 ? ' has-notifications' : '' %>" aria-label="Ver notificações">
+          <span class="notification-bell-icon">&#128276;</span>
+          <% if (locals.notificationsCount > 0) { %>
+            <span class="notification-bell-count"><%= locals.notificationsCount %></span>
+          <% } %>
+        </summary>
+        <div class="notifications-backdrop" onclick="this.parentElement.removeAttribute('open');"></div>
+        <div class="notifications-panel" id="notificacoes">
+          <form method="post" action="/api/notificacoes/read" class="mark-notifications-read-form" id="mark-notifications-read-form"></form>
+          <div class="notifications-panel-topbar">
+            <h3 class="section-title">Notificações</h3>
+            <button type="button" class="notifications-close" onclick="this.closest('details').removeAttribute('open');">Fechar</button>
+          </div>
+          <% if (locals.notifications && locals.notifications.length > 0) { %>
+            <div class="notifications-list">
+              <% locals.notifications.forEach(notificacao => { %>
+                <div class="notification-item <%= !notificacao.read_at ? 'is-unread' : 'is-read' %>">
+                  <div class="notice-err"><%= notificacao.mensagem %></div>
+                  <form method="post" action="/api/notificacoes/<%= notificacao._id %>/dismiss" class="notification-remove-form">
+                    <button type="submit" class="action-btn action-btn-remove notification-remove-btn">Remover</button>
+                  </form>
+                </div>
+              <% }); %>
+            </div>
+          <% } else { %>
+            <p class="notifications-empty">Não tens notificações pendentes.</p>
+          <% } %>
+        </div>
+      </details>
+    <% } else if (locals.showNotifications !== false && locals.user && locals.user.grupo === 'GESTOR') { %>
+      <details class="notifications-dropdown"<%= locals.notificationsOpen ? ' open' : '' %>>
+        <summary class="notification-bell<%= locals.notificationsCount > 0 ? ' has-notifications' : '' %>" aria-label="Ver pendências administrativas">
+          <span class="notification-bell-icon">&#128276;</span>
+          <% if (locals.notificationsCount > 0) { %>
+            <span class="notification-bell-count"><%= locals.notificationsCount %></span>
+          <% } %>
+        </summary>
+        <div class="notifications-backdrop" onclick="this.parentElement.removeAttribute('open');"></div>
+        <div class="notifications-panel" id="notificacoes">
+          <div class="notifications-panel-topbar">
+            <h3 class="section-title">Pendências administrativas</h3>
+            <button type="button" class="notifications-close" onclick="this.closest('details').removeAttribute('open');">Fechar</button>
+          </div>
+          <% if (locals.notifications && locals.notifications.length > 0) { %>
+            <div class="notifications-list">
+              <% locals.notifications.forEach(notificacao => { %>
+                <% if (notificacao.type === 'admin') { %>
+                  <div class="notification-item notification-admin-item is-unread">
+                    <div class="notice-err">
+                      <strong><%= notificacao.titulo %>:</strong>
+                      <%= notificacao.mensagem %>
+                    </div>
+                    <div class="notification-admin-actions">
+                      <% if (notificacao.link) { %>
+                        <a href="<%= notificacao.link %>" class="action-link approve notification-action-link"><%= notificacao.acao || 'Ver' %></a>
+                      <% } %>
+                      <form method="post" action="/api/notificacoes/admin/dismiss" class="notification-remove-form">
+                        <input type="hidden" name="dismiss_admin_notificacao" value="<%= notificacao.key %>">
+                        <input type="hidden" name="dismiss_admin_total" value="<%= notificacao.total %>">
+                        <button type="submit" class="action-btn action-btn-remove notification-remove-btn">Remover notificação</button>
+                      </form>
+                    </div>
+                  </div>
+                <% } else { %>
+                  <div class="notification-item notification-system-item <%= !notificacao.read_at ? 'is-unread' : 'is-read' %>">
+                    <div class="notice-err"><%= notificacao.mensagem %></div>
+                    <form method="post" action="/api/notificacoes/<%= notificacao._id %>/dismiss" class="notification-remove-form">
+                      <button type="submit" class="action-btn action-btn-remove notification-remove-btn">Remover</button>
+                    </form>
+                  </div>
+                <% } %>
+              <% }); %>
+            </div>
+          <% } else { %>
+            <p class="notifications-empty">Não tens pendências administrativas no momento.</p>
+          <% } %>
+        </div>
+      </details>
+    <% } %>
+    <% if (locals.showLogout !== false) { %>
+      <a href="/auth/logout" class="back-btn logout">Sair</a>
+    <% } %>
+  </div>
+</div>
+
+<script src="/js/dynamic-nav.js"></script>
+
+<script>
+(function () {
+  const dropdown = document.querySelector('.notifications-dropdown');
+  const markReadForm = document.getElementById('mark-notifications-read-form');
+  const bellCount = document.querySelector('.notification-bell-count');
+  const bellIcon = document.querySelector('.notification-bell');
+  let unreadCount = parseInt('<%= locals.notificationsCount || 0 %>', 10);
+
+  // Mark as read on toggle
+  if (dropdown && markReadForm && unreadCount > 0) {
+    let submitted = false;
+    dropdown.addEventListener('toggle', function () {
+      if (dropdown.open && !submitted) {
+        submitted = true;
+        fetch(markReadForm.action, { 
+          method: 'POST',
+          headers: { 'Accept': 'application/json' }
+        }).then(res => res.json()).then(data => {
+          if (data.success) {
+            // Local update: only system notifications are actually marked as read in DB
+            // Admin notifications are dynamic and depend on actual counts.
+            // But we can clear the badge if it was all system notifications.
+            // For simplicity, we just let the next reload fix it, or we could clear it.
+            // Let's clear it if they opened it.
+            if (bellCount) bellCount.remove();
+            if (bellIcon) bellIcon.classList.remove('has-notifications');
+          }
+        });
+      }
+    });
+  }
+
+  // Handle dismissal via AJAX
+  if (dropdown) {
+    dropdown.addEventListener('click', function (e) {
+      const removeBtn = e.target.closest('.notification-remove-btn');
+      if (!removeBtn) return;
+
+      e.preventDefault();
+      const form = removeBtn.closest('form');
+      const item = removeBtn.closest('.notification-item');
+      if (!form || !item) return;
+
+      removeBtn.disabled = true;
+      removeBtn.style.opacity = '0.5';
+
+      const formData = new FormData(form);
+      const url = form.action;
+
+      fetch(url, {
+        method: 'POST',
+        body: new URLSearchParams(formData),
+        headers: { 'Accept': 'application/json' }
+      })
+      .then(res => res.json())
+      .then(data => {
+        if (data.success || data.redirect) {
+          item.style.opacity = '0';
+          item.style.transform = 'translateX(20px)';
+          item.style.transition = 'all 0.3s ease';
+          setTimeout(() => {
+            item.remove();
+            const list = document.querySelector('.notifications-list');
+            if (list && list.children.length === 0) {
+              const panel = document.getElementById('notificacoes');
+              if (panel) {
+                const emptyMsg = document.createElement('p');
+                emptyMsg.className = 'notifications-empty';
+                emptyMsg.textContent = 'Não tens notificações pendentes.';
+                list.replaceWith(emptyMsg);
+              }
+            }
+          }, 300);
+        } else {
+          removeBtn.disabled = false;
+          removeBtn.style.opacity = '1';
+          alert('Erro ao remover notificação: ' + (data.error || 'Erro desconhecido'));
+        }
+      })
+      .catch(err => {
+        console.error('Error:', err);
+        removeBtn.disabled = false;
+        removeBtn.style.opacity = '1';
+        // Fallback to standard form submission if AJAX fails
+        form.submit();
+      });
+    });
+  }
+})();
+</script>

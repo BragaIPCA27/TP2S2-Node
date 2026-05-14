@@ -1,0 +1,46 @@
+<!doctype html>
+<html lang="pt">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Login - Cursos</title>
+  <link rel="stylesheet" href="/css/theme.css">
+</head>
+<body class='page-login'>
+  <script>window.__REAL_PATH = '<%= locals.currentUrl || "" %>';</script>
+  <div class="container">
+    <div class="card">
+      <a href="/" class="back-btn" aria-label="Voltar à página inicial" title="Voltar à página inicial">← Voltar</a>
+      <div class="header-logo">
+        <a href="/" aria-label="Ir para a página inicial">
+          <img class="logo" src="/img/logo.png" alt="Logótipo da escola">
+        </a>
+      </div>
+
+      <h2>Bem-vindo</h2>
+      <p class="subtitle">Faça login para continuar</p>
+
+      <% if (error) { %>
+        <div class="alert"><%= error %></div>
+      <% } %>
+
+      <form method="post" action="/auth/login">
+        <div class="form-group">
+          <label for="login">Login</label>
+          <input id="login" name="login" type="text" required autocomplete="username">
+        </div>
+        
+        <div class="form-group">
+          <label for="pwd">Password</label>
+          <input id="pwd" name="pwd" type="password" required autocomplete="current-password">
+        </div>
+
+        <button type="submit">Entrar</button>
+      </form>
+
+      <p class="create-account-wrap"><a href="/auth/register" class="create-account">Criar conta</a></p>
+    </div>
+  </div>
+  <script src="/js/dynamic-nav.js"></script>
+</body>
+</html>

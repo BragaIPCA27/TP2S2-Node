@@ -1,0 +1,117 @@
+<!doctype html>
+<html lang="pt">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Perfil</title>
+  <link rel="stylesheet" href="/css/theme.css">
+</head>
+<body class='page-perfil'>
+  <div class="container">
+    <div class="header">
+      <div class="header-left">
+        <a href="/" aria-label="Ir para o menu principal">
+          <img class="logo" src="/img/logo.png" alt="Logótipo da escola">
+        </a>
+        <h2>Perfil</h2>
+      </div>
+      <a href="/" class="back-btn">← Voltar</a>
+    </div>
+
+    <div class="card">
+      <div class="user-info">
+        <% if (perfilAdmin && perfilAdmin.foto_path) { %>
+          <img class="profile-photo" src="<%= perfilAdmin.foto_path %>" alt="Fotografia de perfil">
+        <% } %>
+        <strong>Nome:</strong> <%= perfilAdmin.nome || 'Administrador' %><br>
+        <% if (perfilAdmin.email) { %><strong>Email:</strong> <%= perfilAdmin.email %><br><% } %>
+        <% if (perfilAdmin.telefone) { %><strong>Telefone:</strong> <%= perfilAdmin.telefone %><br><% } %>
+        <% if (perfilAdmin.morada) { %><strong>Morada:</strong> <%= perfilAdmin.morada %><br><% } %>
+        <strong>Tipo de utilizador:</strong> Administrador<br>
+        <strong>Utilizador:</strong> <%= admin.login %>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="table-section">
+        <h3>Resumo de Pendências</h3>
+        <div class="details-grid">
+          <div class="detail-item"><strong>Contas pendentes:</strong> <%= pendingContas %></div>
+          <div class="detail-item"><strong>Perfis pendentes:</strong> <%= pendingPerfis %></div>
+          <div class="detail-item"><strong>Matrículas pendentes:</strong> <%= pendingMatriculas %></div>
+          <div class="detail-item"><strong>Cancelamentos pendentes:</strong> <%= pendingCancelamentos %></div>
+        </div>
+      </div>
+    </div>
+
+    <div class="card">
+      <details class="profile-edit-details" <%= (erro || ok) ? 'open' : '' %>>
+        <summary class="profile-edit-summary">Editar Perfil</summary>
+        <div class="form-section profile-edit-form-section">
+          <% if (erro) { %><div class="err"><%= erro %></div><% } %>
+          <% if (ok) { %><div class="ok"><%= ok %></div><% } %>
+
+          <form method="post" id="perfil-form" action="/perfil_admin">
+            <div class="form-field">
+              <label for="nome">Nome *</label>
+              <input id="nome" name="nome" type="text" required pattern=".*\s+.*" title="Indique nome e apelido." value="<%= perfilAdmin.nome || '' %>">
+            </div>
+
+            <div class="form-field">
+              <label for="email">Email</label>
+              <input id="email" name="email" type="email" value="<%= perfilAdmin.email || '' %>">
+            </div>
+
+            <div class="form-field">
+              <label for="telefone">Telemóvel</label>
+              <input id="telefone" name="telefone" type="tel" value="<%= perfilAdmin.telefone || '' %>">
+            </div>
+
+            <div class="form-field">
+              <label for="morada">Morada</label>
+              <input id="morada" name="morada" type="text" value="<%= perfilAdmin.morada || '' %>">
+            </div>
+
+            <div class="form-field">
+              <label for="foto">Fotografia</label>
+              <input id="foto" name="foto" type="file" accept="image/jpeg,image/png,image/webp">
+              <div class="photo-help">Formatos permitidos: JPG, PNG ou WebP. Tamanho máximo: 2MB.</div>
+            </div>
+            <input type="hidden" name="foto_cortada" id="foto_cortada">
+
+            <div class="cropper-shell" id="cropper-shell" hidden>
+              <div class="cropper-layout">
+                <div class="crop-preview-wrap">
+                  <span>Preview</span>
+                  <div class="crop-preview-frame">
+                    <canvas id="crop-preview" class="crop-preview-canvas" width="120" height="120"></canvas>
+                  </div>
+                </div>
+                <div class="cropper-controls">
+                  <button type="button" class="cropper-zoom-btn" id="zoom-out" title="Diminuir zoom">−</button>
+                  <button type="button" class="cropper-zoom-btn" id="zoom-in" title="Aumentar zoom">+</button>
+                  <button type="button" class="cropper-reset" id="cropper-reset">Repor</button>
+                </div>
+              </div>
+              <div class="cropper-tip">Arrasta para movimentar. Usa scroll ou botões para zoom.</div>
+            </div>
+
+            <button type="submit" class="btn-submit">Guardar alterações</button>
+          </form>
+        </div>
+      </details>
+    </div>
+
+    <div class="card">
+      <div class="table-section">
+        <h3>Zona de perigo</h3>
+        <form method="post" action="/perfil_admin" onsubmit="return confirm('Tens a certeza que queres apagar a tua conta de administrador? Esta ação é irreversível.');" class="danger-form">
+          <input type="hidden" name="acao" value="apagar_conta">
+          <button type="submit" class="btn-submit btn-danger">Apagar a minha conta</button>
+        </form>
+      </div>
+    </div>
+  </div>
+  <script src="/js/profile-photo-preview.js"></script>
+</body>
+</html>

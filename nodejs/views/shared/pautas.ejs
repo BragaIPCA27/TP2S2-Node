@@ -1,0 +1,153 @@
+<!doctype html>
+<html lang="pt">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Pautas</title>
+  <link rel="stylesheet" href="/css/theme.css">
+</head>
+<body class='page-pautas'>
+  <div class="container">
+    <div class="header">
+      <div class="header-left">
+        <a href="/" aria-label="Ir para o menu principal">
+          <img class="logo" src="/img/logo.png" alt="Logótipo da escola">
+        </a>
+        <h2>Pautas</h2>
+      </div>
+      <a href="/" class="back-btn">← Voltar</a>
+    </div>
+
+    <div class="main">
+      <div class="card">
+        <% if (typeof error !== 'undefined' && error) { %><div class="err"><%= error %></div><% } %>
+        <% if (typeof success !== 'undefined' && success) { %><div class="ok"><%= success %></div><% } %>
+
+        <% var canEdit = user && (['FUNCIONARIO', 'GESTOR'].includes(String(user.grupo || user.grupo_nome).toUpperCase())); %>
+        <% var isAlunoView = user && String(user.grupo || user.grupo_nome).toUpperCase() === 'ALUNO'; %>
+
+        <% if (canEdit) { %>
+        <div class="form-section">
+          <h3 class="section-title">Criar Nova Pauta</h3>
+          <form method="POST" action="/pautas">
+            <div class="form-group">
+              <div>
+                <label for="curso_id">Curso</label>
+                <select id="curso_id" name="curso_id" required>
+                  <option value="" disabled selected hidden>Seleciona um curso</option>
+                  <% if (typeof cursos !== 'undefined') { cursos.forEach(function(c) { %>
+                    <option value="<%= c._id %>"><%= c.nome %></option>
+                  <% }); } %>
+                </select>
+              </div>
+              <div>
+                <label for="semestre">Semestre</label>
+                <select id="semestre" name="semestre" required>
+                  <option value="1">1.º Semestre</option>
+                  <option value="2">2.º Semestre</option>
+                </select>
+              </div>
+              <div>
+                <label for="ano_letivo">Ano Letivo</label>
+                <select id="ano_letivo" name="ano_letivo" required>
+                  <% var anoAtual = new Date().getFullYear();
+                     for (var offset = 1; offset <= 5; offset++) {
+                       var inicio = anoAtual - offset;
+                       var fim = inicio + 1;
+                       var anoVal = inicio + '/' + fim;
+                  %>
+                    <option value="<%= anoVal %>"><%= anoVal %></option>
+                  <% } %>
+                </select>
+              </div>
+              <div>
+                <label for="tipo_avaliacao">Tipo de Avaliação</label>
+                <select id="tipo_avaliacao" name="tipo_avaliacao" required>
+                  <option value="Continua">Avaliação Contínua</option>
+                  <option value="Exame">Exame</option>
+                </select>
+              </div>
+              <div>
+                <label for="epoca">Época</label>
+                <select id="epoca" name="epoca" required>
+                  <option value="Normal">Normal</option>
+                  <option value="Recurso">Recurso</option>
+                  <option value="Especial">Especial</option>
+                </select>
+              </div>
+            </div>
+            <button type="submit" name="nova_pauta">Criar Pauta</button>
+          </form>
+        </div>
+        <% } %>
+
+        <div class="table-section">
+          <% if (typeof pautas !== 'undefined' && pautas && pautas.length > 0) { %>
+            <% var pautasPorEpoca = {}; %>
+            <% pautas.forEach(function(p) {
+              var chave = (p.epoca || 'Normal') + '|' + (p.tipo_avaliacao || 'Continua');
+              if (!pautasPorEpoca[chave]) {
+                pautasPorEpoca[chave] = { epoca: p.epoca || 'Normal', tipo_avaliacao: p.tipo_avaliacao || 'Continua', pautas: [] };
+              }
+              pautasPorEpoca[chave].pautas.push(p);
+            }); %>
+
+            <% Object.values(pautasPorEpoca).forEach(function(grupo) { %>
+              <h3>
+                <%= grupo.epoca === 'Normal' ? 'Época Normal' : (grupo.epoca === 'Recurso' ? 'Época de Recurso' : 'Época Especial') %>
+                — <%= grupo.tipo_avaliacao === 'Exame' ? 'Exame' : 'Avaliação Contínua' %>
+              </h3>
+              <div class="table-wrapper">
+                <table>
+                  <thead>
+                    <tr>
+                      <th>Curso</th>
+                      <th>Ano Letivo</th>
+                      <th>Semestre</th>
+                      <th>Época / Tipo</th>
+                      <th>Detalhes da Pauta</th>
+                      <th>Criado por</th>
+                      <th>Criado em</th>
+                      <% if (canEdit) { %><th>Ações</th><% } %>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    <% grupo.pautas.forEach(function(pauta) { %>
+                    <tr>
+                      <td data-label="Curso"><%= pauta.curso_nome || pauta.curso_id %></td>
+                      <td data-label="Ano Letivo"><%= pauta.ano_letivo %></td>
+                      <td data-label="Semestre"><%= parseInt(pauta.semestre) === 2 ? '2.º' : '1.º' %></td>
+                      <td data-label="Época / Tipo"><%= (pauta.epoca || 'Normal') + ' (' + (pauta.tipo_avaliacao || 'Continua') + ')' %></td>
+                      <td data-label="Detalhes da Pauta"><%= pauta.detalhes || 'Dados indisponíveis' %></td>
+                      <td data-label="Criado por">
+                        <% if (user && user.grupo === 'GESTOR' && pauta.criado_por) { %>
+                          <a href="/alunos_admin?q=<%= encodeURIComponent(pauta.criado_por) %>&open_login=<%= encodeURIComponent(pauta.criado_por) %>" class="created-by-link">
+                            <%= pauta.criado_por_nome || pauta.criado_por %>
+                          </a>
+                        <% } else { %>
+                          <%= pauta.criado_por_nome || pauta.criado_por || '-' %>
+                        <% } %>
+                      </td>
+                      <td data-label="Criado em"><span class="meta-small"><%= (pauta.data_criacao || pauta.criado_em || pauta.created_at) ? new Date(pauta.data_criacao || pauta.criado_em || pauta.created_at).toLocaleString('pt-PT') : '-' %></span></td>
+                      <% if (canEdit) { %>
+                      <td data-label="Ações">
+                        <a class="action-btn edit" href="/pautas/<%= pauta._id || pauta.pauta_id %>">Ver / Editar</a>
+                      </td>
+                      <% } %>
+                    </tr>
+                    <% }); %>
+                  </tbody>
+                </table>
+              </div>
+            <% }); %>
+          <% } else { %>
+            <p class="empty-state">Não existem pautas disponíveis no momento.</p>
+          <% } %>
+        </div>
+      </div>
+    </div>
+
+    <%- include('partials/sidebar') %>
+  </div>
+</body>
+</html>

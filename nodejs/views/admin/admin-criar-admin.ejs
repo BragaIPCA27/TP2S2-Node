@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="pt">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Criar Conta Admin</title>
+  <link rel="stylesheet" href="/css/theme.css">
+</head>
+<body class="page-admin-criar-admin">
+  <div class="container">
+    <%- include('../shared/partials/header') %>
+
+    <div class="main">
+      <div class="card">
+        <% if (error) { %><div class="err"><%= error %></div><% } %>
+        <% if (success) { %><div class="ok"><%= success %></div><% } %>
+
+        <form method="post" action="/admin/criar-admin">
+          <div class="form-section">
+            <label for="login">Login do novo admin</label>
+            <input id="login" name="login" required value="<%= loginVal || '' %>">
+
+            <label for="pwd1">Password</label>
+            <input id="pwd1" name="pwd1" type="password" required>
+
+            <label for="pwd2">Repetir password</label>
+            <input id="pwd2" name="pwd2" type="password" required>
+
+            <button type="submit" class="create-admin-submit">Criar conta admin</button>
+          </div>
+        </form>
+      </div>
+
+      <%- include('../shared/partials/sidebar') %>
+    </div>
+  </div>
+</body>
+</html>

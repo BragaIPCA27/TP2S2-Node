@@ -1,0 +1,431 @@
+<!DOCTYPE html>
+<html lang="pt-PT">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Matrículas</title>
+  <link rel="stylesheet" href="/css/theme.css">
+</head>
+<body class="page-matriculas-admin">
+  <div class="container">
+    <div class="header">
+      <div class="header-left">
+        <a href="/" aria-label="Ir para o menu principal">
+          <img class="logo" src="/img/logo.png" alt="Logótipo da escola">
+        </a>
+        <h2>Matrículas</h2>
+      </div>
+      <a href="/" class="back-btn">← Voltar</a>
+    </div>
+
+    <div class="main">
+      <div class="card">
+        <div class="form-section">
+          <h3>Filtrar Matrículas</h3>
+          <div class="form-row">
+            <input id="search_matricula" class="search-input-flex" type="search" placeholder="Pesquisar por aluno, curso…" value="" oninput="filtrarMatriculas()">
+            <button type="button" class="clear-btn" onclick="window.location.href='/admin/matriculas'">Limpar</button>
+          </div>
+          <div class="curso-filter-wrap">
+            <label for="filtro_curso_matriculas" class="admin-filter-label">Filtrar por Curso</label>
+            <select id="filtro_curso_matriculas" class="admin-filter-select" onchange="filtrarMatriculas()">
+              <option value="">Todos os cursos</option>
+              <% (cursosDisponiveis || []).forEach(function(curso) { %>
+                <option value="<%= curso._id %>"><%= curso.nome %></option>
+              <% }); %>
+            </select>
+          </div>
+          <div id="sem-matriculas" class="empty-filter-message small">Nenhuma matrícula corresponde à pesquisa.</div>
+        </div>
+      </div>
+
+      <% if (error) { %><div class="card alert err"><%= error %></div><% } %>
+      <% if (success) { %><div class="card alert ok"><%= success %></div><% } %>
+
+      <div class="card">
+        <div class="table-section">
+          <% if (!matriculasPendentes || matriculasPendentes.length === 0) { %>
+            <% if (!todasMatriculas || todasMatriculas.length === 0) { %>
+              <div class="empty-state">Nenhuma matrícula encontrada.</div>
+            <% } else { %>
+              <h3>Matrículas</h3>
+              <div class="table-wrapper">
+                <table>
+                  <thead>
+                    <tr>
+                      <th>Aluno</th>
+                      <th>Curso</th>
+                      <th>Status</th>
+                      <th>Data</th>
+                      <th>Dados</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    <% ['APPROVED', 'PENDING', 'REJECTED'].forEach(function(status) { %>
+                      <% const matriculasStatus = todasMatriculas.filter(m => (m.status || 'APPROVED').toUpperCase() === status); %>
+                      <% if (matriculasStatus.length > 0) { %>
+                        <tr class="matriculas-group-row" data-status="<%= status %>" data-collapsed="1">
+                          <td colspan="5" class="matriculas-group-title">
+                            <button type="button" class="category-dropdown-btn" onclick="toggleCategoriaMatriculas('<%= status %>', this)">
+                              <span>
+                                <% if (status === 'PENDING') { %>
+                                  ⏳ Pendentes (<%= matriculasStatus.length %>)
+                                <% } else if (status === 'APPROVED') { %>
+                                  ✓ Aprovadas (<%= matriculasStatus.length %>)
+                                <% } else { %>
+                                  ✗ Rejeitadas (<%= matriculasStatus.length %>)
+                                <% } %>
+                              </span>
+                              <span class="category-chevron">▼</span>
+                            </button>
+                          </td>
+                        </tr>
+                        <% matriculasStatus.forEach(function(mat, idx) { %>
+                          <% const detailsId = 'mat_detalhes_' + status + '_' + idx; %>
+                          <tr class="matricula-row" data-curso="<%= mat.curso_id %>" data-login="<%= mat.login || '' %>" data-status="<%= status %>" data-details="<%= detailsId %>">
+                            <td data-label="Aluno"><strong><a href="/alunos_admin?q=<%= encodeURIComponent(mat.login) %>&open_login=<%= encodeURIComponent(mat.login) %>" class="student-link"><%= mat.login %></a></strong></td>
+                            <td data-label="Curso"><%= mat.curso_nome || 'Curso ' + mat.curso_id %></td>
+                            <td data-label="Status">
+                              <% if (status === 'APPROVED') { %>
+                                <span class="status-pill" style="background: var(--success); color: white;">✓ Aprovada</span>
+                              <% } else if (status === 'PENDING') { %>
+                                <span class="status-pill" style="background: #f59e0b; color: white;">⏳ Pendente</span>
+                              <% } else { %>
+                                <span class="status-pill" style="background: var(--danger); color: white;">✗ Rejeitada</span>
+                              <% } %>
+                            </td>
+                            <td data-label="Data"><%= new Date(mat.created_at).toLocaleDateString('pt-PT') %></td>
+                            <td data-label="Ações">
+                              <div class="action-group">
+                                <% if (status === 'PENDING') { %>
+                                  <button type="button" class="action-link approve action-btn-reset" onclick="aprovarMatricula('<%= mat._id %>')">Aprovar</button>
+                                  <button type="button" class="action-link reject action-btn-reset" onclick="rejeitarMatricula('<%= mat._id %>')">Rejeitar</button>
+                                <% } else { %>
+                                  <button type="button" class="toggle-btn" onclick="toggleDetails('<%= detailsId %>', this)">Ver dados</button>
+                                <% } %>
+                              </div>
+                            </td>
+                          </tr>
+                          <tr id="<%= detailsId %>" class="details-row" data-status="<%= status %>">
+                            <td colspan="5" class="details-cell">
+                              <div class="details-grid">
+                                <div class="detail-item"><strong>Aluno:</strong> <%= mat.login %></div>
+                                <div class="detail-item"><strong>Curso:</strong> <%= mat.curso_nome %></div>
+                                <div class="detail-item"><strong>Status:</strong> <%= status === 'PENDING' ? 'Pendente' : (status === 'APPROVED' ? 'Aprovada' : 'Rejeitada') %></div>
+                                <div class="detail-item"><strong>Data de Solicitação:</strong> <%= new Date(mat.created_at).toLocaleString('pt-PT') %></div>
+                                <% if (mat.ano_letivo) { %><div class="detail-item"><strong>Ano Letivo:</strong> <%= mat.ano_letivo %></div><% } %>
+                                <% if (mat.semestre) { %><div class="detail-item"><strong>Semestre:</strong> <%= mat.semestre %></div><% } %>
+                              </div>
+                            </td>
+                          </tr>
+                        <% }); %>
+                      <% } %>
+                    <% }); %>
+                  </tbody>
+                </table>
+              </div>
+            <% } %>
+          <% } else { %>
+            <h3>Matrículas</h3>
+            <div class="table-wrapper">
+              <table>
+                <thead>
+                  <tr>
+                    <th>Aluno</th>
+                    <th>Curso</th>
+                    <th>Status</th>
+                    <th>Data</th>
+                    <th>Dados</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  <% ['PENDING', 'APPROVED', 'REJECTED'].forEach(function(status) { %>
+                    <% const matriculasStatus = todasMatriculas.filter(m => (m.status || 'APPROVED').toUpperCase() === status); %>
+                    <% if (matriculasStatus.length > 0) { %>
+                      <tr class="matriculas-group-row" data-status="<%= status %>" data-collapsed="0">
+                        <td colspan="5" class="matriculas-group-title">
+                          <button type="button" class="category-dropdown-btn open" onclick="toggleCategoriaMatriculas('<%= status %>', this)">
+                            <span>
+                              <% if (status === 'PENDING') { %>
+                                ⏳ Pendentes (<%= matriculasStatus.length %>)
+                              <% } else if (status === 'APPROVED') { %>
+                                ✓ Aprovadas (<%= matriculasStatus.length %>)
+                              <% } else { %>
+                                ✗ Rejeitadas (<%= matriculasStatus.length %>)
+                              <% } %>
+                            </span>
+                            <span class="category-chevron">▼</span>
+                          </button>
+                        </td>
+                      </tr>
+                      <% matriculasStatus.forEach(function(mat, idx) { %>
+                        <% const detailsId = 'mat_detalhes_' + status + '_' + idx; %>
+                        <tr class="matricula-row" data-curso="<%= mat.curso_id %>" data-login="<%= mat.login || '' %>" data-status="<%= status %>" data-details="<%= detailsId %>">
+                          <td data-label="Aluno"><strong><a href="/alunos_admin?q=<%= encodeURIComponent(mat.login) %>&open_login=<%= encodeURIComponent(mat.login) %>" class="student-link"><%= mat.login %></a></strong></td>
+                          <td data-label="Curso"><%= mat.curso_nome || 'Curso ' + mat.curso_id %></td>
+                          <td data-label="Status">
+                            <% if (status === 'APPROVED') { %>
+                              <span class="status-pill" style="background: var(--success); color: white;">✓ Aprovada</span>
+                            <% } else if (status === 'PENDING') { %>
+                              <span class="status-pill" style="background: #f59e0b; color: white;">⏳ Pendente</span>
+                            <% } else { %>
+                              <span class="status-pill" style="background: var(--danger); color: white;">✗ Rejeitada</span>
+                            <% } %>
+                          </td>
+                          <td data-label="Data"><%= new Date(mat.created_at).toLocaleDateString('pt-PT') %></td>
+                          <td data-label="Ações">
+                            <div class="action-group">
+                              <% if (status === 'PENDING') { %>
+                                <button type="button" class="action-link approve action-btn-reset" onclick="aprovarMatricula('<%= mat._id %>')">Aprovar</button>
+                                <button type="button" class="action-link reject action-btn-reset" onclick="rejeitarMatricula('<%= mat._id %>')">Rejeitar</button>
+                              <% } else { %>
+                                <button type="button" class="toggle-btn" onclick="toggleDetails('<%= detailsId %>', this)">Ver dados</button>
+                              <% } %>
+                            </div>
+                          </td>
+                        </tr>
+                        <tr id="<%= detailsId %>" class="details-row" data-status="<%= status %>">
+                          <td colspan="5" class="details-cell">
+                            <div class="details-grid">
+                              <div class="detail-item"><strong>Aluno:</strong> <%= mat.login %></div>
+                              <div class="detail-item"><strong>Curso:</strong> <%= mat.curso_nome %></div>
+                              <div class="detail-item"><strong>Status:</strong> <%= status === 'PENDING' ? 'Pendente' : (status === 'APPROVED' ? 'Aprovada' : 'Rejeitada') %></div>
+                              <div class="detail-item"><strong>Data de Solicitação:</strong> <%= new Date(mat.created_at).toLocaleString('pt-PT') %></div>
+                              <% if (mat.ano_letivo) { %><div class="detail-item"><strong>Ano Letivo:</strong> <%= mat.ano_letivo %></div><% } %>
+                              <% if (mat.semestre) { %><div class="detail-item"><strong>Semestre:</strong> <%= mat.semestre %></div><% } %>
+                            </div>
+                          </td>
+                        </tr>
+                      <% }); %>
+                    <% } %>
+                  <% }); %>
+                </tbody>
+              </table>
+            </div>
+          <% } %>
+        </div>
+      </div>
+    </div>
+
+    <div class="sidebar">
+      <div class="card">
+        <div class="user-info">
+          <% if (adminPerfilSidebar && adminPerfilSidebar.foto_path) { %>
+            <img class="profile-photo" src="<%= adminPerfilSidebar.foto_path %>" alt="Fotografia de perfil">
+          <% } %>
+          <% if (adminPerfilSidebar && adminPerfilSidebar.nome) { %><strong>Nome:</strong> <%= adminPerfilSidebar.nome %><br><% } %>
+          <% if (adminPerfilSidebar && adminPerfilSidebar.email) { %><strong>Email:</strong> <%= adminPerfilSidebar.email %><br><% } %>
+          <% if (adminPerfilSidebar && adminPerfilSidebar.telefone) { %><strong>Telefone:</strong> <%= adminPerfilSidebar.telefone %><br><% } %>
+          <% if (adminPerfilSidebar && adminPerfilSidebar.morada) { %><strong>Morada:</strong> <%= adminPerfilSidebar.morada %><br><% } %>
+          <strong>Tipo de utilizador:</strong> <%= tipoUtilizador || 'Administrador' %><br>
+          <strong>Utilizador:</strong> <%= user.login %>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <style>
+    .status-pill {
+      display: inline-block;
+      padding: 6px 12px;
+      border-radius: 20px;
+      font-size: 0.9rem;
+      font-weight: 500;
+    }
+
+    .details-row {
+      display: none;
+    }
+
+    .details-row.open {
+      display: table-row;
+    }
+
+    .details-cell {
+      padding: 20px !important;
+      background: var(--bg-2);
+    }
+
+    .details-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(250px, 1fr));
+      gap: 15px;
+    }
+
+    .detail-item {
+      padding: 10px;
+      background: var(--card);
+      border-radius: 6px;
+      font-size: 0.95rem;
+    }
+
+    .detail-item strong {
+      display: block;
+      color: var(--primary);
+      margin-bottom: 5px;
+    }
+
+    .toggle-btn {
+      padding: 6px 12px;
+      background: var(--primary);
+      color: white;
+      border: none;
+      border-radius: 4px;
+      cursor: pointer;
+      font-size: 0.85rem;
+    }
+
+    .toggle-btn:hover {
+      background: var(--primary-dark);
+      opacity: 0.9;
+    }
+
+    .action-group {
+      display: flex;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .action-link {
+      padding: 6px 12px;
+      border: none;
+      border-radius: 4px;
+      cursor: pointer;
+      font-size: 0.85rem;
+      text-decoration: none;
+      display: inline-block;
+    }
+
+    .action-link.approve {
+      background: var(--success);
+      color: white;
+    }
+
+    .action-link.approve:hover {
+      opacity: 0.8;
+    }
+
+    .action-link.reject {
+      background: var(--danger);
+      color: white;
+    }
+
+    .action-link.reject:hover {
+      opacity: 0.8;
+    }
+
+    .student-link {
+      color: inherit;
+      text-decoration: none;
+      transition: color 0.2s;
+    }
+
+    .student-link:hover {
+      color: var(--primary);
+      text-decoration: underline;
+    }
+  </style>
+
+  <script>
+    function filtrarMatriculas() {
+      const term = document.getElementById('search_matricula').value.toLowerCase().trim();
+      const cursoFilter = document.getElementById('filtro_curso_matriculas').value.trim();
+      const rows = document.querySelectorAll('tr.matricula-row');
+      const groupRows = document.querySelectorAll('tr.matriculas-group-row');
+      const visiveisPorStatus = { PENDING: 0, APPROVED: 0, REJECTED: 0 };
+      const collapsedPorStatus = { PENDING: false, APPROVED: false, REJECTED: false };
+
+      groupRows.forEach(grpRow => {
+        const status = (grpRow.dataset.status || '').toUpperCase();
+        collapsedPorStatus[status] = grpRow.dataset.collapsed === '1';
+      });
+
+      let visiveis = 0;
+      rows.forEach(row => {
+        const status = (row.dataset.status || '').toUpperCase();
+        const matchText = !term ||
+          (row.dataset.login || '').toLowerCase().includes(term) ||
+          row.textContent.toLowerCase().includes(term);
+
+        let matchCurso = true;
+        if (cursoFilter !== '') {
+          matchCurso = String(row.dataset.curso || '').trim() === cursoFilter;
+        }
+
+        const mostrar = matchText && matchCurso && !collapsedPorStatus[status];
+        row.style.display = mostrar ? 'table-row' : 'none';
+        const detailsRow = document.getElementById(row.dataset.details);
+        if (detailsRow) detailsRow.style.display = mostrar && detailsRow.classList.contains('open') ? 'table-row' : 'none';
+        if (matchText && matchCurso) {
+          visiveis++;
+          if (Object.prototype.hasOwnProperty.call(visiveisPorStatus, status)) {
+            visiveisPorStatus[status]++;
+          }
+        }
+      });
+
+      groupRows.forEach(grpRow => {
+        const status = (grpRow.dataset.status || '').toUpperCase();
+        grpRow.style.display = (visiveisPorStatus[status] || 0) > 0 ? '' : 'none';
+      });
+
+      document.getElementById('sem-matriculas').style.display = visiveis === 0 ? 'block' : 'none';
+    }
+
+    function toggleCategoriaMatriculas(status, button) {
+      const grpRow = document.querySelector('tr.matriculas-group-row[data-status="' + status + '"]');
+      if (!grpRow) return;
+      const estaFechado = grpRow.dataset.collapsed === '1';
+      grpRow.dataset.collapsed = estaFechado ? '0' : '1';
+      button.classList.toggle('open', estaFechado);
+      filtrarMatriculas();
+    }
+
+    function toggleDetails(detailsId, button) {
+      const row = document.getElementById(detailsId);
+      if (!row) return;
+      const abrir = !row.classList.contains('open');
+      row.classList.toggle('open', abrir);
+      row.style.display = abrir ? 'table-row' : 'none';
+      button.textContent = abrir ? 'Ocultar dados' : 'Ver dados';
+    }
+
+    function aprovarMatricula(id) {
+      if (confirm('Tem certeza que quer aprovar esta matrícula?')) {
+        fetch(`/admin/matriculas/${id}/approve`, {
+          method: 'POST'
+        })
+        .then(res => res.json())
+        .then(data => {
+          if (data.success) {
+            location.reload();
+          } else {
+            alert('Erro ao aprovar: ' + (data.message || 'Erro desconhecido'));
+          }
+        })
+        .catch(err => alert('Erro: ' + err.message));
+      }
+    }
+
+    function rejeitarMatricula(id) {
+      if (confirm('Tem certeza que quer rejeitar esta matrícula?')) {
+        fetch(`/admin/matriculas/${id}/reject`, {
+          method: 'POST'
+        })
+        .then(res => res.json())
+        .then(data => {
+          if (data.success) {
+            location.reload();
+          } else {
+            alert('Erro ao rejeitar: ' + (data.message || 'Erro desconhecido'));
+          }
+        })
+        .catch(err => alert('Erro: ' + err.message));
+      }
+    }
+
+    // Inicializar filtro
+    filtrarMatriculas();
+  </script>
+</body>
+</html>

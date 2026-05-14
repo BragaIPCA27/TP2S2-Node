@@ -1,0 +1,263 @@
+<!doctype html>
+<html lang="pt">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Detalhes da Pauta - <%= pauta.curso_nome %></title>
+  <link rel="stylesheet" href="/css/theme.css">
+  <style>
+    .pauta-info {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+      gap: 1.5rem;
+      margin-bottom: 2rem;
+      padding: 1.5rem;
+      background: rgba(255, 255, 255, 0.05);
+      border-radius: 12px;
+      border: 1px solid rgba(255, 255, 255, 0.1);
+    }
+    .info-item label {
+      display: block;
+      font-size: 0.8rem;
+      color: var(--text-dim);
+      margin-bottom: 0.25rem;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+    }
+    .info-item span {
+      font-weight: 600;
+      font-size: 1.1rem;
+    }
+    .discipline-selector {
+      margin-bottom: 2rem;
+      padding: 1.5rem;
+      background: rgba(var(--accent-rgb), 0.05);
+      border-radius: 12px;
+      border: 1px solid rgba(var(--accent-rgb), 0.2);
+    }
+    .discipline-selector label {
+      display: block;
+      margin-bottom: 0.75rem;
+      font-weight: 600;
+      color: var(--accent-color);
+    }
+    .discipline-selector select {
+      width: 100%;
+      max-width: 500px;
+      padding: 0.75rem;
+      font-size: 1rem;
+      background: rgba(0,0,0,0.2);
+      color: white;
+      border: 1px solid rgba(255,255,255,0.2);
+      border-radius: 8px;
+    }
+    .grade-input {
+      width: 70px;
+      padding: 0.5rem;
+      text-align: center;
+      font-weight: 700;
+    }
+    .obs-input {
+      width: 100%;
+      min-width: 150px;
+    }
+    .save-row-btn {
+      padding: 0.5rem 1rem;
+      font-size: 0.8rem;
+      background: var(--accent-color);
+      color: white;
+      border: none;
+      border-radius: 6px;
+      cursor: pointer;
+      transition: all 0.2s;
+    }
+    .save-row-btn:hover { transform: translateY(-1px); box-shadow: 0 4px 12px rgba(0,0,0,0.2); }
+    .save-row-btn:disabled { opacity: 0.5; cursor: not-allowed; }
+    
+    tr.updating { background: rgba(255, 255, 255, 0.02); }
+    .loading-overlay {
+      display: none;
+      text-align: center;
+      padding: 2rem;
+      color: var(--text-dim);
+    }
+    #gradesTable.loading { opacity: 0.3; pointer-events: none; }
+  </style>
+</head>
+<body class='page-pauta-detail'>
+  <div class="container">
+    <div class="header">
+      <div class="header-left">
+        <a href="/" aria-label="Ir para o menu principal">
+          <img class="logo" src="/img/logo.png" alt="Logótipo da escola">
+        </a>
+        <h2>Detalhes da Pauta</h2>
+      </div>
+      <a href="/pautas" class="back-btn">← Voltar</a>
+    </div>
+
+    <div class="main">
+      <div class="card">
+        <div class="pauta-info">
+          <div class="info-item">
+            <label>Curso</label>
+            <span><%= pauta.curso_nome %></span>
+          </div>
+          <div class="info-item">
+            <label>Ano Letivo</label>
+            <span><%= pauta.ano_letivo %></span>
+          </div>
+          <div class="info-item">
+            <label>Semestre</label>
+            <span><%= parseInt(pauta.semestre) === 2 ? '2.º' : '1.º' %></span>
+          </div>
+          <div class="info-item">
+            <label>Época / Tipo</label>
+            <span><%= pauta.epoca %> (<%= pauta.tipo_avaliacao %>)</span>
+          </div>
+        </div>
+
+        <div class="discipline-selector">
+          <label for="disciplina_id">Selecione a Disciplina</label>
+          <select id="disciplina_id">
+            <option value="" disabled selected>Escolha uma disciplina para inserir notas...</option>
+            <% if (pauta.disciplinas) { pauta.disciplinas.forEach(function(d) { %>
+              <option value="<%= d._id %>"><%= d.nome %></option>
+            <% }); } %>
+          </select>
+        </div>
+
+        <div class="table-section" id="tableContainer">
+          <div id="loadingMessage" class="loading-overlay">A carregar alunos e notas...</div>
+          <div class="table-wrapper">
+            <table id="gradesTable">
+              <thead>
+                <tr>
+                  <th>N.º / Login</th>
+                  <th>Nome do Aluno</th>
+                  <th>Nota (0-20)</th>
+                  <th>Observações</th>
+                  <th>Ações</th>
+                </tr>
+              </thead>
+              <tbody id="gradesBody">
+                <tr>
+                  <td colspan="5" class="empty-state">Por favor, selecione uma disciplina acima para começar.</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <%- include('partials/sidebar') %>
+  </div>
+
+  <script>
+    const discSelect = document.getElementById('disciplina_id');
+    const gradesBody = document.getElementById('gradesBody');
+    const loadingMsg = document.getElementById('loadingMessage');
+    const table = document.getElementById('gradesTable');
+    const pautaId = '<%= pauta._id %>';
+
+    // Handle Discipline Change
+    discSelect.addEventListener('change', async () => {
+      const discId = discSelect.value;
+      if (!discId) return;
+
+      loadingMsg.style.display = 'block';
+      table.classList.add('loading');
+
+      try {
+        const response = await fetch(`/pautas/${pautaId}?disciplina_id=${discId}`, {
+          headers: { 'Accept': 'application/json' }
+        });
+        const data = await response.json();
+        
+        renderGrades(data.notas);
+      } catch (err) {
+        console.error(err);
+        alert('Erro ao carregar notas da disciplina');
+      } finally {
+        loadingMsg.style.display = 'none';
+        table.classList.remove('loading');
+      }
+    });
+
+    function renderGrades(notas) {
+      if (!notas || notas.length === 0) {
+        gradesBody.innerHTML = '<tr><td colspan="5" class="empty-state">Nenhum aluno matriculado neste curso.</td></tr>';
+        return;
+      }
+
+      gradesBody.innerHTML = notas.map(n => `
+        <tr data-login="${n.aluno_login}">
+          <td data-label="Login"><code>${n.aluno_login}</code></td>
+          <td data-label="Nome">${n.nome_aluno || 'N/A'}</td>
+          <td data-label="Nota">
+            <input type="number" step="0.1" min="0" max="20" class="grade-input" value="${n.nota !== null ? n.nota : ''}" placeholder="-">
+          </td>
+          <td data-label="Observações">
+            <input type="text" class="obs-input" value="${n.observacao || ''}" placeholder="Notas internas...">
+          </td>
+          <td data-label="Ações">
+            <button class="save-row-btn" onclick="saveRow(this)">Salvar</button>
+          </td>
+        </tr>
+      `).join('');
+    }
+
+    async function saveRow(btn) {
+      const row = btn.closest('tr');
+      const login = row.dataset.login;
+      const nota = row.querySelector('.grade-input').value;
+      const obs = row.querySelector('.obs-input').value;
+      const discId = discSelect.value;
+
+      btn.disabled = true;
+      btn.innerText = '...';
+      row.classList.add('updating');
+
+      try {
+        const response = await fetch(`/pautas/${pautaId}/grades/${login}`, {
+          method: 'PUT',
+          headers: {
+            'Content-Type': 'application/json',
+            'Accept': 'application/json'
+          },
+          body: JSON.stringify({ 
+            nota, 
+            observacao: obs,
+            disciplina_id: discId
+          })
+        });
+
+        const data = await response.json();
+        
+        if (data.success) {
+          btn.innerText = 'Salvo!';
+          btn.style.background = '#22c55e';
+          setTimeout(() => {
+            btn.innerText = 'Salvar';
+            btn.style.background = '';
+            btn.disabled = false;
+          }, 2000);
+        } else {
+          alert('Erro: ' + (data.error || 'Falha ao salvar'));
+          btn.innerText = 'Tentar novamente';
+          btn.disabled = false;
+        }
+      } catch (err) {
+        console.error(err);
+        alert('Erro de rede ao salvar nota');
+        btn.innerText = 'Erro';
+        btn.disabled = false;
+      } finally {
+        row.classList.remove('updating');
+      }
+    }
+  </script>
+  <script src="/js/dynamic-nav.js"></script>
+</body>
+</html>

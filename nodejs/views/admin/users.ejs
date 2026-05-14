@@ -1,0 +1,498 @@
+<!DOCTYPE html>
+<html lang="pt-PT">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Utilizadores</title>
+  <link rel="stylesheet" href="/css/theme.css">
+</head>
+<body class="page-alunos-admin">
+  <div class="container">
+    <div class="header">
+      <div class="header-left">
+        <a href="/" aria-label="Ir para o menu principal">
+          <img class="logo" src="/img/logo.png" alt="Logótipo da escola">
+        </a>
+        <h2>Utilizadores</h2>
+      </div>
+      <a href="/" class="back-btn">← Voltar</a>
+    </div>
+
+    <div class="main">
+      <div class="card">
+        <div class="form-section">
+          <h3>Pesquisar Utilizadores</h3>
+          <div class="form-row">
+            <input id="search_utilizador" class="search-input-flex" type="search" placeholder="Pesquisar por login, matrícula ou nome…" value="<%= q || '' %>" oninput="filtrarUtilizadores()">
+            <button type="button" class="clear-btn" onclick="window.location.href='/alunos_admin'">Limpar</button>
+          </div>
+          <div class="curso-filter-wrap">
+            <label for="filtro_curso" class="admin-filter-label">Filtrar por Curso (Funcionários)</label>
+            <select id="filtro_curso" class="admin-filter-select" onchange="filtrarUtilizadores()">
+              <option value="">Todos os cursos</option>
+              <% (cursosDisponiveis || []).forEach(function(curso) { %>
+                <option value="<%= curso._id %>" <%= String(cursoFiltro || '') === String(curso._id) ? 'selected' : '' %>><%= curso.nome %></option>
+              <% }); %>
+            </select>
+          </div>
+          <div id="sem-utilizadores" class="empty-filter-message small">Nenhum utilizador corresponde à pesquisa.</div>
+        </div>
+      </div>
+
+      <% if (pedidosCursosPendentes && pedidosCursosPendentes.length > 0) { %>
+      <div class="card">
+        <div class="table-section">
+          <h3>Pedidos de Acesso a Cursos (<%= pedidosCursosPendentes.length %>)</h3>
+          <div class="table-wrapper">
+            <table>
+              <thead>
+                <tr>
+                  <th>Funcionário</th>
+                  <th>Curso</th>
+                  <th>Solicitado em</th>
+                  <th>Ações</th>
+                </tr>
+              </thead>
+              <tbody>
+                <% pedidosCursosPendentes.forEach(function(pedido) { %>
+                <tr>
+                  <td data-label="Funcionário"><%= pedido.funcionario_login %></td>
+                  <td data-label="Curso"><%= pedido.nome_curso %></td>
+                  <td data-label="Solicitado"><%= pedido.solicitado_em ? new Date(pedido.solicitado_em).toLocaleString('pt-PT') : '-' %></td>
+                  <td data-label="Ações">
+                    <div class="action-group">
+                      <form method="post" class="inline-form" action="/alunos_admin">
+                        <input type="hidden" name="func_curso_pedido_action" value="aprovar">
+                        <input type="hidden" name="pedido_id" value="<%= pedido.id %>">
+                        <button type="submit" class="action-link approve action-btn-reset">Aprovar</button>
+                      </form>
+                      <button type="button" class="action-link reject" onclick="showRejectForm('<%= pedido.id %>')">Rejeitar</button>
+                    </div>
+                  </td>
+                </tr>
+                <tr id="reject-form-<%= pedido.id %>" class="reject-row-hidden">
+                  <td colspan="4" class="reject-cell-padding">
+                    <form method="post" class="reject-form-grid" action="/alunos_admin">
+                      <textarea name="motivo_rejeicao" class="reject-textarea" placeholder="Motivo da rejeição (opcional)"></textarea>
+                      <div class="reject-actions-row">
+                        <input type="hidden" name="func_curso_pedido_action" value="rejeitar">
+                        <input type="hidden" name="pedido_id" value="<%= pedido.id %>">
+                        <button type="submit" class="action-link reject action-btn-reset grow-1">Confirmar Rejeição</button>
+                        <button type="button" class="clear-btn grow-1" onclick="hideRejectForm('<%= pedido.id %>')">Cancelar</button>
+                      </div>
+                    </form>
+                  </td>
+                </tr>
+                <% }); %>
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+      <% } %>
+
+      <div class="card">
+        <div class="table-section">
+          <h3>Lista de Utilizadores</h3>
+          <% if (error) { %><div class="notice-err"><%= error %></div><% } %>
+          <% if (success) { %><div class="notice-ok"><%= success %></div><% } %>
+
+          <div class="table-wrapper">
+            <table>
+              <thead>
+                <tr>
+                  <th>Login</th>
+                  <th>Tipo</th>
+                  <th>Conta</th>
+                  <th>Pedido de Perfil</th>
+                  <th>Ações Conta</th>
+                  <th>Cursos (func.)</th>
+                  <th>Ações Perfil</th>
+                  <th>Dados</th>
+                </tr>
+              </thead>
+              <tbody>
+                <% if (!users || users.length === 0) { %>
+                  <tr>
+                    <td colspan="8" class="empty-state">Sem utilizadores.</td>
+                  </tr>
+                <% } else { %>
+                  <% let rowIdx = 0; %>
+                  <% ['ALUNO', 'FUNCIONARIO', 'GESTOR'].forEach(function(tipo) { %>
+                    <% const grupoUsers = users.filter(function(u) { return u.grupo === tipo; }); %>
+                    <% if (grupoUsers.length > 0) { %>
+                      <tr class="utilizadores-group-row" data-group="<%= tipo %>" data-collapsed="1">
+                        <td colspan="8" class="utilizadores-group-title">
+                          <button type="button" class="category-dropdown-btn" onclick="toggleCategoriaUtilizadores('<%= tipo %>', this)">
+                            <span>
+                              <%= (tipo === 'FUNCIONARIO' ? 'Funcionários' : (tipo === 'GESTOR' ? 'Gestores' : 'Alunos')) %>
+                            </span>
+                            <span class="category-chevron">▼</span>
+                          </button>
+                        </td>
+                      </tr>
+                      <% grupoUsers.forEach(function(u) { %>
+                        <% rowIdx += 1; %>
+                        <% const detailsId = 'detalhes_' + rowIdx; %>
+                        <% const perfil = u.perfil || {}; %>
+                        <% const contaStatus = String(u.approval_status || 'APPROVED').toUpperCase(); %>
+                        <% const perfilStatus = String(u.perfil_status || '').toUpperCase(); %>
+                        <% const tipoAtual = String(u.grupo || 'ALUNO').toUpperCase(); %>
+                        <% const nomeAtual = String(perfil.nome || ''); %>
+                        <% const telAtual = String(perfil.telefone || ''); %>
+                        <% const moradaAtual = String(perfil.morada || ''); %>
+                        <% const fotoAtual = String(u.foto_atual || perfil.foto_path || ''); %>
+                        <% const nomeNovo = String(u.pedido_nome || ''); %>
+                        <% const telNovo = String(u.pedido_telefone || ''); %>
+                        <% const moradaNova = String(u.pedido_morada || ''); %>
+                        <% const fotoNova = String(u.pedido_foto || ''); %>
+                        <% const nomeMudou = nomeNovo !== nomeAtual; %>
+                        <% const telMudou = telNovo !== telAtual; %>
+                        <% const moradaMudou = moradaNova !== moradaAtual; %>
+                        <% const fotoMudou = fotoNova !== fotoAtual; %>
+                        <tr class="utilizador-row" data-group="<%= tipoAtual %>" data-login="<%= String(u.login || '').toLowerCase() %>" data-nome="<%= String(nomeAtual || '').toLowerCase() %>" data-matricula="" data-cursos="<%= (u.cursoIds || []).join(',') %>" data-details="<%= detailsId %>">
+                          <td data-label="Login"><strong><%= u.login %></strong></td>
+                          <td data-label="Tipo"><%= tipoAtual === 'FUNCIONARIO' ? 'Funcionário' : (tipoAtual === 'GESTOR' ? 'Gestor' : 'Aluno') %></td>
+                          <td data-label="Conta">
+                            <% if (contaStatus === 'APPROVED') { %>
+                              <span class="status-pill" style="background: var(--success); color: white;">✓ Aprovada</span>
+                              <div class="meta-detail-line">Aprovado por: <%= u.conta_approved_by || '-' %></div>
+                            <% } else if (contaStatus === 'PENDING') { %>
+                              <span class="status-pill" style="background: #f59e0b; color: white;">⏳ Pendente</span>
+                            <% } else { %>
+                              <span class="status-pill" style="background: var(--danger); color: white;">✗ Recusada</span>
+                              <div class="meta-detail-line">Revisto por: <%= u.conta_approved_by || '-' %></div>
+                            <% } %>
+                          </td>
+                          <td data-label="Pedido de Perfil">
+                            <% if (perfilStatus === 'APPROVED') { %>
+                              <span class="status-pill" style="background: var(--success); color: white;">Aprovado</span>
+                              <div class="meta-detail-line">Aprovado por: <%= u.perfil_reviewed_by || '-' %></div>
+                            <% } else if (perfilStatus === 'REJECTED') { %>
+                              <span class="status-pill" style="background: var(--danger); color: white;">Recusado</span>
+                              <div class="meta-detail-line">Revisto por: <%= u.perfil_reviewed_by || '-' %></div>
+                            <% } else if (perfilStatus === 'PENDING') { %>
+                              <span class="status-pill" style="background: #f59e0b; color: white;">Pendente</span>
+                            <% } else { %>
+                              <span class="muted">Sem pedido</span>
+                            <% } %>
+                          </td>
+                          <td data-label="Ações Conta">
+                            <div class="action-group">
+                              <% if (contaStatus === 'PENDING' || contaStatus === 'REJECTED') { %>
+                                <form method="post" class="inline-form" action="/alunos_admin">
+                                  <input type="hidden" name="user_action" value="approve">
+                                  <input type="hidden" name="login" value="<%= u.login %>">
+                                  <button type="submit" class="action-link approve action-btn-reset">Aprovar</button>
+                                </form>
+                              <% } %>
+                              <% if (contaStatus === 'PENDING') { %>
+                                <form method="post" class="inline-form" action="/alunos_admin">
+                                  <input type="hidden" name="user_action" value="reject">
+                                  <input type="hidden" name="login" value="<%= u.login %>">
+                                  <button type="submit" class="action-link reject action-btn-reset">Recusar</button>
+                                </form>
+                              <% } %>
+                              <% if (contaStatus === 'APPROVED' && tipoAtual !== 'GESTOR') { %>
+                                <form method="post" class="inline-form" action="/alunos_admin" onsubmit="return confirm('Tens a certeza que queres remover esta conta?');">
+                                  <input type="hidden" name="user_action" value="delete">
+                                  <input type="hidden" name="login" value="<%= u.login %>">
+                                  <button type="submit" class="action-link remove action-btn-reset">Remover conta</button>
+                                </form>
+                              <% } %>
+                            </div>
+                          </td>
+                          <td data-label="Cursos (func.)" class="func-cursos-cell">
+                            <% if (tipoAtual === 'FUNCIONARIO') { %>
+                              <% const funcCursosTotal = (u.cursosFuncionario || []).length; %>
+                              <div class="func-cursos-summary">
+                                <% if (funcCursosTotal === 0) { %>
+                                  <span class="muted">Nenhum curso associado.</span>
+                                <% } else { %>
+                                  <span class="meta-small"><strong><%= funcCursosTotal %></strong> curso(s) associado(s)</span>
+                                <% } %>
+                              </div>
+                              <details class="func-cursos-dropdown">
+                                <summary>Gerir cursos</summary>
+                                <div class="func-cursos-backdrop" onclick="this.closest('details').removeAttribute('open')"></div>
+                                <form method="post" class="func-cursos-form" action="/alunos_admin">
+                                  <input type="hidden" name="func_cursos_action" value="guardar">
+                                  <input type="hidden" name="login" value="<%= u.login %>">
+                                  <div class="func-cursos-form-topbar">
+                                    <div class="func-cursos-title">Cursos de <%= u.login %></div>
+                                    <button type="button" class="func-cursos-close" onclick="this.closest('details').removeAttribute('open')">Fechar</button>
+                                  </div>
+                                  <div class="func-cursos-grid">
+                                    <% (cursosDisponiveis || []).forEach(function(cursoOpt) { %>
+                                      <label class="func-curso-option">
+                                        <input type="checkbox" name="curso_ids[]" value="<%= cursoOpt._id %>" <%= (u.cursoIds || []).includes(Number(cursoOpt._id)) ? 'checked' : '' %>>
+                                        <span><%= cursoOpt.nome %></span>
+                                      </label>
+                                    <% }); %>
+                                  </div>
+                                  <div class="func-cursos-actions">
+                                    <button type="submit" class="action-link approve action-btn-reset">Guardar cursos</button>
+                                  </div>
+                                </form>
+                              </details>
+                            <% } else { %>
+                              <span class="muted">N/A</span>
+                            <% } %>
+                          </td>
+                          <td data-label="Ações Perfil">
+                            <div class="action-group">
+                              <% if (perfilStatus === 'PENDING') { %>
+                                <details class="perfil-review-dropdown">
+                                  <summary>Revisão de alterações</summary>
+                                  <div class="perfil-review-backdrop" onclick="this.closest('details').removeAttribute('open')"></div>
+                                  <form method="post" class="perfil-review-form" action="/alunos_admin">
+                                    <input type="hidden" name="login" value="<%= u.login %>">
+                                    <div class="perfil-review-topbar">
+                                      <div class="perfil-review-title">Comparação por Campo</div>
+                                      <button type="button" class="perfil-review-close" onclick="this.closest('details').removeAttribute('open')">Fechar</button>
+                                    </div>
+                                    <div class="perfil-compare-list">
+                                      <div class="perfil-compare-row">
+                                        <div class="perfil-compare-row-head">
+                                          <span class="perfil-compare-name">Nome</span>
+                                          <% if (nomeMudou) { %><label class="perfil-approve-check"><input type="checkbox" name="aprovar_nome" value="1" checked> Aprovar</label><% } else { %><span class="muted">Sem alteração</span><% } %>
+                                        </div>
+                                        <div class="perfil-compare-pair">
+                                          <div><div class="perfil-compare-label">Anterior</div><div class="perfil-compare-value"><%= nomeAtual || '-' %></div></div>
+                                          <div><div class="perfil-compare-label">Alteração</div><div class="perfil-compare-value <%= nomeMudou ? 'changed' : 'same' %>"><%= nomeNovo || '-' %></div></div>
+                                        </div>
+                                      </div>
+                                      <div class="perfil-compare-row">
+                                        <div class="perfil-compare-row-head">
+                                          <span class="perfil-compare-name">Telefone</span>
+                                          <% if (telMudou) { %><label class="perfil-approve-check"><input type="checkbox" name="aprovar_telefone" value="1" checked> Aprovar</label><% } else { %><span class="muted">Sem alteração</span><% } %>
+                                        </div>
+                                        <div class="perfil-compare-pair">
+                                          <div><div class="perfil-compare-label">Anterior</div><div class="perfil-compare-value"><%= telAtual || '-' %></div></div>
+                                          <div><div class="perfil-compare-label">Alteração</div><div class="perfil-compare-value <%= telMudou ? 'changed' : 'same' %>"><%= telNovo || '-' %></div></div>
+                                        </div>
+                                      </div>
+                                      <div class="perfil-compare-row">
+                                        <div class="perfil-compare-row-head">
+                                          <span class="perfil-compare-name">Morada</span>
+                                          <% if (moradaMudou) { %><label class="perfil-approve-check"><input type="checkbox" name="aprovar_morada" value="1" checked> Aprovar</label><% } else { %><span class="muted">Sem alteração</span><% } %>
+                                        </div>
+                                        <div class="perfil-compare-pair">
+                                          <div><div class="perfil-compare-label">Anterior</div><div class="perfil-compare-value"><%= moradaAtual || '-' %></div></div>
+                                          <div><div class="perfil-compare-label">Alteração</div><div class="perfil-compare-value <%= moradaMudou ? 'changed' : 'same' %>"><%= moradaNova || '-' %></div></div>
+                                        </div>
+                                      </div>
+                                      <div class="perfil-compare-row">
+                                        <div class="perfil-compare-row-head">
+                                          <span class="perfil-compare-name">Fotografia</span>
+                                          <% if (fotoMudou) { %><label class="perfil-approve-check"><input type="checkbox" name="aprovar_foto" value="1" checked> Aprovar</label><% } else { %><span class="muted">Sem alteração</span><% } %>
+                                        </div>
+                                        <div class="perfil-compare-pair">
+                                          <div>
+                                            <div class="perfil-compare-label">Anterior</div>
+                                            <div class="perfil-compare-photo-wrap">
+                                              <% if (fotoAtual) { %><img class="detail-profile-photo" src="<%= fotoAtual %>" alt="Foto atual"><% } else { %><span class="muted">Sem foto</span><% } %>
+                                            </div>
+                                          </div>
+                                          <div>
+                                            <div class="perfil-compare-label">Alteração</div>
+                                            <div class="perfil-compare-photo-wrap <%= fotoMudou ? 'changed' : 'same' %>">
+                                              <% if (fotoNova) { %><img class="detail-profile-photo" src="<%= fotoNova %>" alt="Foto nova"><% } else { %><span class="muted">Sem foto</span><% } %>
+                                            </div>
+                                          </div>
+                                        </div>
+                                      </div>
+                                    </div>
+                                    <label>Obs. Nome</label>
+                                    <textarea name="obs_nome" rows="2" placeholder="Opcional"></textarea>
+                                    <label>Obs. Telefone</label>
+                                    <textarea name="obs_telefone" rows="2" placeholder="Opcional"></textarea>
+                                    <label>Obs. Morada</label>
+                                    <textarea name="obs_morada" rows="2" placeholder="Opcional"></textarea>
+                                    <label>Obs. Fotografia</label>
+                                    <textarea name="obs_foto" rows="2" placeholder="Opcional"></textarea>
+                                    <label>Motivo da recusa</label>
+                                    <textarea name="obs_rejeicao" rows="2" placeholder="Obrigatorio se recusar"></textarea>
+                                    <div class="action-group perfil-review-actions">
+                                      <button class="action-link approve" type="submit" name="perfil_action" value="approve">Aprovar</button>
+                                      <button class="action-link reject" type="submit" name="perfil_action" value="reject">Recusar</button>
+                                    </div>
+                                  </form>
+                                </details>
+                              <% } else { %>
+                                <span class="muted">Sem ações</span>
+                              <% } %>
+                            </div>
+                          </td>
+                          <td data-label="Dados">
+                            <button type="button" class="toggle-btn" onclick="toggleDetails('<%= detailsId %>', this)">Ver dados</button>
+                          </td>
+                        </tr>
+                        <tr id="<%= detailsId %>" class="details-row" data-group="<%= tipoAtual %>">
+                          <td colspan="8" class="details-cell">
+                            <div class="details-grid">
+                              <% if (perfil.foto_path) { %>
+                                <div class="detail-item detail-photo-wrap full-span">
+                                  <img class="detail-profile-photo" src="<%= perfil.foto_path %>" alt="Fotografia de perfil">
+                                </div>
+                              <% } %>
+                              <div class="detail-item"><strong>Login:</strong> <%= u.login || '-' %></div>
+                              <div class="detail-item"><strong>Nome:</strong> <%= perfil.nome || '-' %></div>
+                              <div class="detail-item"><strong>Email:</strong> <%= perfil.email || '-' %></div>
+                              <div class="detail-item"><strong>Telefone:</strong> <%= perfil.telefone || '-' %></div>
+                              <div class="detail-item"><strong>Morada:</strong> <%= perfil.morada || '-' %></div>
+                              <% if (tipoAtual !== 'GESTOR') { %>
+                                <div class="detail-item"><strong>Data de criação do perfil:</strong> <%= u.perfil_created_at ? new Date(u.perfil_created_at).toLocaleString('pt-PT') : '-' %></div>
+                                <div class="detail-item"><strong>Estado Perfil:</strong> <%= (perfil.nome || perfil.email || perfil.telefone || perfil.morada) ? 'Perfil completo' : 'Por preencher' %></div>
+                                <div class="detail-item"><strong>Perfil aprovado por:</strong> <%= u.perfil_reviewed_by || '-' %></div>
+                                <div class="detail-item"><strong>Perfil aprovado em:</strong> <%= u.perfil_reviewed_at ? new Date(u.perfil_reviewed_at).toLocaleString('pt-PT') : '-' %></div>
+                              <% } %>
+                              <div class="detail-item"><strong>Atualizado:</strong> <%= perfil.updated_at ? new Date(perfil.updated_at).toLocaleString('pt-PT') : '-' %></div>
+                            </div>
+                          </td>
+                        </tr>
+                      <% }); %>
+                    <% } %>
+                  <% }); %>
+                <% } %>
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="sidebar">
+      <div class="card">
+        <div class="user-info">
+          <% if (adminPerfilSidebar && adminPerfilSidebar.foto_path) { %>
+            <img class="profile-photo" src="<%= adminPerfilSidebar.foto_path %>" alt="Fotografia de perfil">
+          <% } %>
+          <% if (adminPerfilSidebar && adminPerfilSidebar.nome) { %><strong>Nome:</strong> <%= adminPerfilSidebar.nome %><br><% } %>
+          <% if (adminPerfilSidebar && adminPerfilSidebar.email) { %><strong>Email:</strong> <%= adminPerfilSidebar.email %><br><% } %>
+          <% if (adminPerfilSidebar && adminPerfilSidebar.telefone) { %><strong>Telefone:</strong> <%= adminPerfilSidebar.telefone %><br><% } %>
+          <% if (adminPerfilSidebar && adminPerfilSidebar.morada) { %><strong>Morada:</strong> <%= adminPerfilSidebar.morada %><br><% } %>
+          <strong>Tipo de utilizador:</strong> <%= tipoUtilizador || 'Gestor' %><br>
+          <strong>Utilizador:</strong> <%= user.login %>
+        </div>
+      </div>
+    </div>
+
+  <style>
+    .status-pill {
+      display: inline-block;
+      padding: 6px 12px;
+      border-radius: 20px;
+      font-size: 0.9rem;
+      font-weight: 500;
+    }
+  </style>
+
+  <script>
+    const openLoginDireto = '<%= (openLogin || '').toLowerCase() %>';
+
+    function filtrarUtilizadores() {
+      const term = document.getElementById('search_utilizador').value.toLowerCase().trim();
+      const cursFilter = document.getElementById('filtro_curso').value.trim();
+      const rows = document.querySelectorAll('tr.utilizador-row');
+      const groupRows = document.querySelectorAll('tr.utilizadores-group-row');
+      const visiveisPorGrupo = { ALUNO: 0, FUNCIONARIO: 0, GESTOR: 0 };
+      const collapsedPorGrupo = { ALUNO: false, FUNCIONARIO: false, GESTOR: false };
+
+      groupRows.forEach(grpRow => {
+        const grp = (grpRow.dataset.group || '').toUpperCase();
+        collapsedPorGrupo[grp] = grpRow.dataset.collapsed === '1';
+      });
+
+      let visiveis = 0;
+      rows.forEach(row => {
+        const grp = (row.dataset.group || '').toUpperCase();
+        const matchText = !term ||
+          (row.dataset.login || '').includes(term) ||
+          (row.dataset.nome || '').includes(term) ||
+          (row.dataset.matricula || '').includes(term);
+
+        let matchCurso = true;
+        if (cursFilter !== '') {
+          const cursosStr = (row.dataset.cursos || '').trim();
+          const cursos = cursosStr === '' ? [] : cursosStr.split(',').map(c => c.trim()).filter(c => c !== '');
+          matchCurso = cursos.includes(cursFilter);
+        }
+
+        const mostrar = matchText && matchCurso && !collapsedPorGrupo[grp];
+        row.style.display = mostrar ? 'table-row' : 'none';
+        const detailsRow = document.getElementById(row.dataset.details);
+        if (detailsRow) detailsRow.style.display = mostrar && detailsRow.classList.contains('open') ? 'table-row' : 'none';
+        if (matchText && matchCurso) {
+          visiveis++;
+          if (Object.prototype.hasOwnProperty.call(visiveisPorGrupo, grp)) {
+            visiveisPorGrupo[grp]++;
+          }
+        }
+      });
+
+      groupRows.forEach(grpRow => {
+        const grp = (grpRow.dataset.group || '').toUpperCase();
+        grpRow.style.display = (visiveisPorGrupo[grp] || 0) > 0 ? '' : 'none';
+      });
+
+      document.getElementById('sem-utilizadores').style.display = visiveis === 0 ? 'block' : 'none';
+    }
+
+    function toggleCategoriaUtilizadores(grupo, button) {
+      const grpRow = document.querySelector('tr.utilizadores-group-row[data-group="' + grupo + '"]');
+      if (!grpRow) return;
+      const estaFechado = grpRow.dataset.collapsed === '1';
+      grpRow.dataset.collapsed = estaFechado ? '0' : '1';
+      button.classList.toggle('open', estaFechado);
+      filtrarUtilizadores();
+    }
+
+    function toggleDetails(detailsId, button) {
+      const row = document.getElementById(detailsId);
+      if (!row) return;
+      const abrir = !row.classList.contains('open');
+      row.classList.toggle('open', abrir);
+      row.style.display = abrir ? 'table-row' : 'none';
+      button.textContent = abrir ? 'Ocultar dados' : 'Ver dados';
+    }
+
+    function showRejectForm(id) {
+      const row = document.getElementById('reject-form-' + id);
+      if (row) row.style.display = 'table-row';
+    }
+
+    function hideRejectForm(id) {
+      const row = document.getElementById('reject-form-' + id);
+      if (row) row.style.display = 'none';
+    }
+
+    (function openDirectRow() {
+      if (!openLoginDireto) return;
+      const target = Array.from(document.querySelectorAll('tr.utilizador-row')).find(r => (r.dataset.login || '').toLowerCase() === openLoginDireto);
+      if (!target) return;
+
+      // First ensure the group is expanded
+      const groupType = (target.dataset.group || '').toUpperCase();
+      const groupRow = document.querySelector('tr.utilizadores-group-row[data-group="' + groupType + '"]');
+      if (groupRow && groupRow.dataset.collapsed === '1') {
+        const groupBtn = groupRow.querySelector('.category-dropdown-btn');
+        if (groupBtn) toggleCategoriaUtilizadores(groupType, groupBtn);
+      }
+
+      // Then open the details
+      const detailsId = target.dataset.details;
+      if (!detailsId) return;
+      const detailsButton = target.querySelector('.toggle-btn');
+      if (detailsButton) {
+        toggleDetails(detailsId, detailsButton);
+        // Scroll to the row
+        target.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      }
+    })();
+
+    filtrarUtilizadores();
+  </script>
+  </div>
+</body>
+</html>

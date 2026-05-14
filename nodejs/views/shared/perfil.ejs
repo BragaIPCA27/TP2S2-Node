@@ -1,0 +1,203 @@
+<!doctype html>
+<html lang="pt">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Os meus dados</title>
+  <link rel="stylesheet" href="/css/theme.css">
+</head>
+<body class='page-perfil'>
+  <div class="container">
+    <div class="header">
+      <div class="header-left">
+        <a href="/" aria-label="Ir para o menu principal">
+          <img class="logo" src="/img/logo.png" alt="Logotipo da escola">
+        </a>
+        <h2>Perfil</h2>
+      </div>
+      <a href="/" class="back-btn">← Voltar</a>
+    </div>
+
+    <div class="card">
+      <div class="user-info">
+        <% var perfil = locals.userPerfil || {}; %>
+        <% if (perfil.foto_path) { %>
+          <img class="profile-photo" src="<%= perfil.foto_path %>" alt="Fotografia de perfil">
+        <% } %>
+        <% if (perfil.nome || perfil.email || perfil.telefone || perfil.morada) { %>
+          <% if (perfil.nome) { %><strong>Nome:</strong> <%= perfil.nome %><br><% } %>
+          <% if (perfil.email) { %><strong>Email:</strong> <%= perfil.email %><br><% } %>
+          <% if (perfil.telefone) { %><strong>Telefone:</strong> <%= perfil.telefone %><br><% } %>
+          <% if (perfil.morada) { %><strong>Morada:</strong> <%= perfil.morada %><br><% } %>
+        <% } %>
+        <%
+          var tipoUtilizador = 'Aluno';
+          if (user.grupo === 'GESTOR') tipoUtilizador = 'Gestor';
+          else if (user.grupo === 'FUNCIONARIO') tipoUtilizador = 'Funcionário';
+        %>
+        <strong>Tipo de utilizador:</strong> <%= tipoUtilizador %><br>
+        <strong>Utilizador:</strong> <%= user.login %><br>
+        <% if (typeof approvalStatus !== 'undefined' && approvalStatus) { %>
+          <strong>Estado da conta:</strong> <%= approvalStatus === 'APPROVED' ? 'Aprovado' : (approvalStatus === 'REJECTED' ? 'Recusado' : 'Pendente') %><br>
+        <% } %>
+      </div>
+    </div>
+
+    <% if (user.grupo === 'ALUNO' && typeof cursosMatriculados !== 'undefined' && cursosMatriculados) { %>
+    <div class="card">
+      <div class="table-section">
+        <h3>Cursos Matriculados</h3>
+        <% if (cursosMatriculados.length === 0) { %>
+          <p class="empty-state">Não tens cursos matriculados.</p>
+        <% } else { %>
+          <div class="table-wrapper">
+            <table>
+              <thead>
+                <tr>
+                  <th>Curso</th>
+                  <th>Data de Matrícula</th>
+                  <th>Estado</th>
+                </tr>
+              </thead>
+              <tbody>
+                <% cursosMatriculados.forEach(function(cm) {
+                  var st = (cm.status || 'PENDING').toUpperCase();
+                  var badgeCls = st === 'APPROVED' ? 'badge-approved' : (st === 'REJECTED' ? 'badge-rejected' : 'badge-pending');
+                  var stLabel = st === 'APPROVED' ? 'Aprovado' : (st === 'REJECTED' ? 'Recusado' : 'Pendente');
+                %>
+                <tr>
+                  <td><%= cm.nome_curso || cm.nomeCurso || '' %></td>
+                  <td><%= cm.data_matricula ? new Date(cm.data_matricula).toLocaleDateString('pt-PT') : '-' %></td>
+                  <td><span class="badge <%= badgeCls %>"><%= stLabel %></span></td>
+                </tr>
+                <% }); %>
+              </tbody>
+            </table>
+          </div>
+        <% } %>
+      </div>
+    </div>
+    <% } %>
+
+    <% if (user.grupo === 'ALUNO' && typeof notasPautas !== 'undefined' && notasPautas && notasPautas.length > 0) { %>
+    <div class="card">
+      <div class="table-section">
+        <h3>Notas</h3>
+        <% notasPautas.forEach(function(np) {
+          var notaFinal = np.nota_final;
+          var notaBadgeCls = notaFinal === null || notaFinal === undefined ? 'badge-pending' : (notaFinal >= 10 ? 'badge-approved' : 'badge-rejected');
+          var notaLabel = notaFinal === null || notaFinal === undefined ? 'S/N' : parseFloat(notaFinal).toFixed(1);
+          var semLabel = parseInt(np.semestre) === 2 ? '2.º Semestre' : '1.º Semestre';
+        %>
+          <div class="perfil-pauta-card">
+            <div class="perfil-pauta-header">
+              <div>
+                <div class="perfil-pauta-curso"><%= np.nome_curso %></div>
+                <div class="perfil-pauta-meta"><%= np.ano_letivo %> - <%= semLabel %> - <%= np.epoca %></div>
+              </div>
+              <div class="perfil-pauta-nota-wrap">
+                <span class="perfil-nota-label">Nota Final</span>
+                <span class="badge <%= notaBadgeCls %>" style="font-size:14px;padding:5px 14px;"><%= notaLabel %></span>
+              </div>
+            </div>
+            <% if (np.disciplinas && np.disciplinas.length > 0) { %>
+            <div class="perfil-pauta-body">
+              <table class="disciplinas-table">
+                <thead>
+                  <tr>
+                    <th>Disciplina</th>
+                    <th>Notas</th>
+                    <th>Média</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  <% np.disciplinas.forEach(function(disc) { %>
+                  <tr>
+                    <td><%= disc.nome %></td>
+                    <td>
+                      <% if (!disc.notas || disc.notas.length === 0) { %>
+                        <span style="color:#94a3b8;font-size:12px;">-</span>
+                      <% } else { disc.notas.forEach(function(n) { %>
+                        <span class="nota-chip"><%= parseFloat(n).toFixed(1) %></span>
+                      <% }); } %>
+                    </td>
+                    <td>
+                      <% if (disc.media === null || disc.media === undefined) { %>
+                        <span style="color:#94a3b8;font-size:12px;">-</span>
+                      <% } else { %>
+                        <span class="badge <%= parseFloat(disc.media) >= 10 ? 'badge-approved' : 'badge-rejected' %>"><%= parseFloat(disc.media).toFixed(1) %></span>
+                      <% } %>
+                    </td>
+                  </tr>
+                  <% }); %>
+                </tbody>
+              </table>
+            </div>
+            <% } else { %>
+            <div class="perfil-pauta-empty">Sem notas por disciplina registadas.</div>
+            <% } %>
+            <% if (np.obs_final) { %>
+            <div class="perfil-pauta-obs"><strong>Observação:</strong> <%= np.obs_final %></div>
+            <% } %>
+          </div>
+        <% }); %>
+      </div>
+    </div>
+    <% } %>
+
+    <div class="card">
+      <details class="profile-edit-details" <%= typeof erro !== 'undefined' && erro ? 'open' : (typeof ok !== 'undefined' && ok ? 'open' : '') %>>
+        <summary class="profile-edit-summary">Editar Perfil</summary>
+        <div class="form-section" style="margin-top:14px;">
+          <% if (typeof erro !== 'undefined' && erro) { %><div class="err"><%= erro %></div><% } %>
+          <% if (typeof ok !== 'undefined' && ok) { %><div class="ok"><%= ok %></div><% } %>
+
+          <form method="post" action="/perfil" id="perfil-form">
+            <div class="form-field">
+              <label for="nome">Nome *</label>
+              <input id="nome" name="nome" type="text" required pattern=".*\s+.*" title="Indique nome e apelido." value="<%= perfil.nome || '' %>">
+            </div>
+
+            <div class="form-field">
+              <label for="telefone">Telemóvel</label>
+              <input id="telefone" name="telefone" type="tel" value="<%= perfil.telefone || '' %>">
+            </div>
+
+            <div class="form-field">
+              <label for="morada">Morada</label>
+              <input id="morada" name="morada" type="text" value="<%= perfil.morada || '' %>">
+            </div>
+
+            <div class="form-field">
+              <label for="foto">Fotografia</label>
+              <input id="foto" name="foto" type="file" accept="image/jpeg,image/png,image/webp">
+              <div class="photo-help">Formatos permitidos: JPG, PNG ou WebP. Tamanho máximo: 2MB.</div>
+            </div>
+            <input type="hidden" name="foto_cortada" id="foto_cortada">
+
+            <div class="cropper-shell" id="cropper-shell" hidden>
+              <div class="cropper-layout">
+                <div class="crop-preview-wrap">
+                  <span>Preview</span>
+                  <div class="crop-preview-frame">
+                    <canvas id="crop-preview" class="crop-preview-canvas" width="120" height="120"></canvas>
+                  </div>
+                </div>
+                <div class="cropper-controls">
+                  <button type="button" class="cropper-zoom-btn" id="zoom-out" title="Diminuir zoom">−</button>
+                  <button type="button" class="cropper-zoom-btn" id="zoom-in" title="Aumentar zoom">+</button>
+                  <button type="button" class="cropper-reset" id="cropper-reset">Repor</button>
+                </div>
+              </div>
+              <div class="cropper-tip">Arrasta para movimentar. Usa scroll ou botões para zoom.</div>
+            </div>
+
+            <button type="submit" class="btn-submit">Guardar alterações</button>
+          </form>
+        </div>
+      </details>
+    </div>
+  </div>
+  <script src="/js/profile-photo-preview.js"></script>
+</body>
+</html>

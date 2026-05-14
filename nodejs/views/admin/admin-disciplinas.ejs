@@ -1,0 +1,139 @@
+<!doctype html>
+<html lang="pt">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Disciplinas</title>
+  <link rel="stylesheet" href="/css/theme.css">
+</head>
+<body class="page-disciplinas">
+  <div class="container">
+    <div class="header">
+      <div class="header-left">
+        <a href="/" aria-label="Ir para o menu principal">
+          <img class="logo" src="/img/logo.png" alt="Logótipo da escola">
+        </a>
+        <h2>Disciplinas</h2>
+      </div>
+      <a href="/" class="back-btn">← Voltar</a>
+    </div>
+
+    <div class="main">
+      <div class="card">
+        <div class="form-section">
+          <h3><%= editDisciplina ? 'Editar Disciplina' : 'Adicionar Nova Disciplina' %></h3>
+
+          <% if (error) { %><div class="err"><%= error %></div><% } %>
+          <% if (success) { %><div class="ok"><%= success %></div><% } %>
+
+          <form method="post" action="<%= editDisciplina ? '/admin/disciplinas/' + editDisciplina._id + '/edit' : '/admin/disciplinas' %>">
+            <div class="form-group">
+              <div class="field-stack">
+                <input name="nome" type="text" placeholder="Nome da disciplina" required value="<%= editDisciplina ? (editDisciplina.nome || editDisciplina.Nome_disc || '') : '' %>">
+                <textarea name="descricao" placeholder="Descrição da disciplina (opcional)"><%= editDisciplina ? (editDisciplina.descricao || '') : '' %></textarea>
+              </div>
+              <% if (editDisciplina) { %>
+                <input type="hidden" name="disciplina_id" value="<%= editDisciplina._id %>">
+                <div class="inline-actions-wrap">
+                  <button type="submit" name="update_disciplina">Guardar</button>
+                  <a class="action-btn action-btn-neutral no-right-margin" href="/disciplinas">Cancelar</a>
+                </div>
+              <% } else { %>
+                <button type="submit" name="add_disciplina">Adicionar</button>
+              <% } %>
+            </div>
+          </form>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="table-section">
+          <h3>Lista de Disciplinas</h3>
+          <div class="search-bar disciplinas-filter-bar">
+            <div class="filter-field-grow-200">
+              <label for="search_disciplina" class="filter-label-compact">Filtrar por disciplina</label>
+              <select id="search_disciplina" onchange="filtrarDisciplinas()">
+                <option value="">— Todas as disciplinas —</option>
+                <% if (disciplinas && disciplinas.length > 0) { disciplinas.forEach(function(disciplina) { %>
+                  <option value="<%= (disciplina.nome || disciplina.Nome_disc || '').toLowerCase() %>"><%= disciplina.nome || disciplina.Nome_disc %></option>
+                <% }); } %>
+              </select>
+            </div>
+            <button type="button" class="btn-neutral btn-align-bottom" onclick="document.getElementById('search_disciplina').value='';filtrarDisciplinas();">Limpar</button>
+          </div>
+          <div id="sem-disciplinas" class="empty-search-message">Nenhuma disciplina encontrada.</div>
+          <div class="table-wrapper">
+            <table>
+              <thead>
+                <tr>
+                  <th>ID</th>
+                  <th>Nome</th>
+                  <th>Submetido por</th>
+                  <th>Data de Submissão</th>
+                  <th>Ações</th>
+                </tr>
+              </thead>
+              <tbody>
+                <% if (disciplinas && disciplinas.length > 0) { disciplinas.forEach(function(r) { %>
+                  <tr class="disciplina-item" data-nome="<%= (r.nome || r.Nome_disc || '').toLowerCase() %>">
+                    <td data-label="ID"><%= r._id %></td>
+                    <td data-label="Nome"><%= r.nome || r.Nome_disc %></td>
+                    <td data-label="Submetido por (utilizador)">-</td>
+                    <td data-label="Data de Submissão">
+                      <span class="meta-small"><%= r.criada_em ? new Date(r.criada_em).toLocaleString('pt-PT') : (r.submetido_em ? new Date(r.submetido_em).toLocaleString('pt-PT') : '-') %></span>
+                    </td>
+                    <td data-label="Ações">
+                      <div class="cursos-action-btns">
+                        <a class="action-btn edit" href="/disciplinas?edit_disciplina=<%= r._id %>">Editar</a>
+                        <a class="action-btn" href="#" onclick="if(confirm('Tem a certeza que deseja excluir esta disciplina?')) apagarDisciplina('<%= r._id %>'); return false;">Excluir</a>
+                      </div>
+                    </td>
+                  </tr>
+                <% }); } %>
+                <% if (!disciplinas || disciplinas.length === 0) { %>
+                  <tr>
+                    <td colspan="5" class="empty-state">
+                      <p>Nenhuma disciplina cadastrada</p>
+                    </td>
+                  </tr>
+                <% } %>
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <%- include('../shared/partials/sidebar') %>
+  </div>
+
+  <script>
+    function filtrarDisciplinas() {
+      const term = document.getElementById('search_disciplina').value.trim();
+      const rows = document.querySelectorAll('tr.disciplina-item');
+      let visiveis = 0;
+
+      rows.forEach(row => {
+        const match = !term || (row.dataset.nome || '') === term;
+        row.style.display = match ? '' : 'none';
+        if (match) visiveis++;
+      });
+
+      document.getElementById('sem-disciplinas').style.display = visiveis === 0 && rows.length > 0 ? 'block' : 'none';
+    }
+
+    function apagarDisciplina(id) {
+      fetch(`/admin/disciplinas/${id}`, { method: 'DELETE' })
+        .then(res => res.json())
+        .then(data => {
+          if (data.success) {
+            location.reload();
+          } else {
+            alert('Erro ao apagar disciplina: ' + (data.message || 'Erro desconhecido'));
+          }
+        })
+        .catch(err => { alert('Erro: ' + err.message); });
+    }
+  </script>
+</body>
+</html>

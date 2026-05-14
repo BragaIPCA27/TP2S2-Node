@@ -1,0 +1,474 @@
+<!doctype html>
+<html lang="pt">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Plano de Estudos</title>
+  <link rel="stylesheet" href="/css/theme.css">
+</head>
+<body class='page-plano-estudos'>
+  <div class="container">
+    <div class="header">
+      <div class="header-left">
+        <a href="/" aria-label="Ir para o menu principal">
+          <img class="logo" src="/img/logo.png" alt="Logotipo da escola">
+        </a>
+        <h2>Plano de Estudos</h2>
+      </div>
+      <a href="/" class="back-btn">← Voltar</a>
+    </div>
+
+    <div class="main">
+      <% if (user.grupo === 'GESTOR') { %>
+        <div class="card">
+          <div class="form-section">
+            <h3>Adicionar Vinculo</h3>
+
+            <% if (error) { %><div class="err"><%= error %></div><% } %>
+            <% if (success) { %><div class="ok"><%= success %></div><% } %>
+
+            <form method="post" action="/plano_estudos/inserir">
+              <div class="form-row">
+                <select name="curso_id" required>
+                  <option value="">Selecione um Curso</option>
+                  <% cursosList.forEach(c => { %>
+                    <option value="<%= c._id %>"><%= c.nome %></option>
+                  <% }); %>
+                </select>
+
+                <select name="disciplina_id" required>
+                  <option value="">Selecione uma Disciplina</option>
+                  <% discList.forEach(d => { %>
+                    <option value="<%= d._id %>"><%= d.nome %></option>
+                  <% }); %>
+                </select>
+
+                <select name="semestre" required>
+                  <option value="1">1.º semestre</option>
+                  <option value="2">2.º semestre</option>
+                </select>
+
+                <button type="submit" name="add_plano">Adicionar</button>
+              </div>
+            </form>
+          </div>
+        </div>
+      <% } else { %>
+        <% if (error) { %><div class="card"><div class="err"><%= error %></div></div><% } %>
+        <% if (success) { %><div class="card"><div class="ok"><%= success %></div></div><% } %>
+      <% } %>
+
+      <div class="card">
+        <div class="table-section">
+          <h3><%= user.grupo === 'GESTOR' ? 'Disciplinas por Curso' : 'Disciplinas dos teus Cursos' %></h3>
+          <div class="search-bar plano-filter-bar">
+            <div class="filter-field-grow-200">
+              <label for="search_plano_curso" class="filter-label-compact">Filtrar por curso</label>
+              <select id="search_plano_curso" onchange="filtrarPlano()">
+                <option value="">- Todos os cursos -</option>
+                <% cursosList.forEach(c => { %>
+                  <option value="<%= String(c.nome || '').toLowerCase() %>"><%= c.nome %></option>
+                <% }); %>
+              </select>
+            </div>
+            <div class="filter-field-grow-200">
+              <label for="search_plano_disc" class="filter-label-compact">Filtrar por disciplina</label>
+              <select id="search_plano_disc" onchange="filtrarPlano()">
+                <option value="">- Todas as disciplinas -</option>
+                <% discList.forEach(d => { %>
+                  <option value="<%= String(d.nome || '').toLowerCase() %>"><%= d.nome %></option>
+                <% }); %>
+              </select>
+            </div>
+            <div class="filter-field-grow-170">
+              <label for="search_plano_sem" class="filter-label-compact">Filtrar por semestre</label>
+              <select id="search_plano_sem" onchange="filtrarPlano()">
+                <option value="">- Todos os semestres -</option>
+                <option value="1">1.º semestre</option>
+                <option value="2">2.º semestre</option>
+              </select>
+            </div>
+            <button
+              type="button"
+              onclick="document.getElementById('search_plano_curso').value='';document.getElementById('search_plano_disc').value='';document.getElementById('search_plano_sem').value='';filtrarPlano();"
+              class="btn-sm btn-neutral btn-align-bottom"
+            >
+              Limpar
+            </button>
+          </div>
+
+          <div id="sem-resultados-plano" class="empty-search-message">Nenhum resultado encontrado.</div>
+
+          <div class="table-wrapper">
+            <table>
+              <thead>
+                <tr>
+                  <th>Cursos e disciplinas</th>
+                  <% if (user.grupo === 'GESTOR') { %>
+                    <th>Submetido por</th>
+                    <th>Data</th>
+                  <% } %>
+                </tr>
+              </thead>
+              <tbody>
+                <% if (!planosAgrupados || planosAgrupados.length === 0) { %>
+                  <tr>
+                    <td class="empty-state" colspan="<%= user.grupo === 'GESTOR' ? 3 : 1 %>">
+                      <p><%= user.grupo === 'GESTOR' ? 'Nenhum plano de estudos configurado' : 'Nao ha disciplinas para os teus cursos' %></p>
+                    </td>
+                  </tr>
+                <% } else { %>
+                  <% planosAgrupados.forEach((cursoData, idx) => { %>
+                    <% const cursoIndex = idx + 1; %>
+                    <tr class="curso-row" id="curso-header-<%= cursoIndex %>" data-curso-nome="<%= cursoData.curso_nome_lower %>">
+                      <td>
+                        <button type="button" class="course-trigger" onclick="toggleCurso(<%= cursoIndex %>, this)" aria-expanded="false">
+                          <span class="course-label">
+                            <span class="course-title"><%= cursoData.curso %></span>
+                            <span class="course-hint">Inspecionar disciplinas</span>
+                          </span>
+                          <span class="course-chevron">▼</span>
+                        </button>
+                      </td>
+                      <% if (user.grupo === 'GESTOR') { %>
+                        <td>
+                          <% if (cursoData.submetido_por && cursoData.submetido_por !== '-') { %>
+                            <a
+                              href="/alunos_admin?q=<%= encodeURIComponent(cursoData.submetido_por) %>&open_login=<%= encodeURIComponent(cursoData.submetido_por) %>&open_curso=<%= cursoIndex %>"
+                              class="submitted-by-link"
+                            >
+                              <%= cursoData.submetido_por %>
+                            </a>
+                          <% } else { %>
+                            -
+                          <% } %>
+                        </td>
+                        <td><%= cursoData.submetido_em ? new Date(cursoData.submetido_em).toLocaleString('pt-PT', { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' }) : '-' %></td>
+                      <% } %>
+                    </tr>
+
+                    <tr class="curso-panels-row" id="curso-panels-<%= cursoIndex %>">
+                      <td colspan="<%= user.grupo === 'GESTOR' ? 3 : 1 %>">
+                        <div class="semestres-grid">
+                          <% [1, 2].forEach(semestreNum => { %>
+                            <% const disciplinasSemestre = (cursoData.semestres && cursoData.semestres[semestreNum]) ? cursoData.semestres[semestreNum] : []; %>
+                            <section class="semestre-panel semestre-panel-<%= semestreNum %>" data-semestre-panel="<%= semestreNum %>">
+                              <h4><%= semestreNum %>.º semestre</h4>
+                              <div class="semestre-header">
+                                <span class="col-disciplina">Disciplina</span>
+                                <% if (user.grupo === 'GESTOR') { %>
+                                  <span class="col-submetido">Submetido por</span>
+                                  <span class="col-data">Data</span>
+                                  <span class="col-acao">Acao</span>
+                                <% } %>
+                              </div>
+
+                              <% if (disciplinasSemestre.length > 0) { %>
+                                <ul class="semestre-list" aria-label="<%= semestreNum %>.º semestre">
+                                  <% disciplinasSemestre.forEach(disc => { %>
+                                    <li
+                                      class="disciplina-row curso-<%= cursoIndex %> semestre-disc-<%= semestreNum %>"
+                                      data-disc-nome="<%= disc.disciplina_lower %>"
+                                      data-disc-label="<%= disc.disciplina %>"
+                                      data-semestre="<%= semestreNum %>"
+                                    >
+                                      <span class="disciplina-item-name"><%= disc.disciplina %></span>
+
+                                      <% if (user.grupo === 'GESTOR') { %>
+                                        <span class="disciplina-submetido-col">
+                                          <% if (disc.submetido_por && disc.submetido_por !== '-') { %>
+                                            <a
+                                              href="/alunos_admin?q=<%= encodeURIComponent(disc.submetido_por) %>&open_login=<%= encodeURIComponent(disc.submetido_por) %>&open_curso=<%= cursoIndex %>"
+                                              class="submitted-by-link"
+                                            >
+                                              <%= disc.submetido_por %>
+                                            </a>
+                                          <% } else { %>
+                                            -
+                                          <% } %>
+                                        </span>
+
+                                        <span class="disciplina-data">
+                                          <%= disc.submetido_em ? new Date(disc.submetido_em).toLocaleString('pt-PT', { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' }) : '-' %>
+                                        </span>
+
+                                        <span class="semestre-action-col">
+                                          <a
+                                            class="action-btn"
+                                            href="/plano_estudos/remover?curso_id=<%= encodeURIComponent(disc.curso_id) %>&disciplina_id=<%= encodeURIComponent(disc.disciplina_id) %>"
+                                            onclick="return confirm('Tem a certeza que deseja remover este vinculo?')"
+                                          >
+                                            Remover
+                                          </a>
+                                        </span>
+                                      <% } else { %>
+                                        <span class="disciplina-submetido-col"><span class="muted">-</span></span>
+                                      <% } %>
+                                    </li>
+                                  <% }); %>
+                                </ul>
+                              <% } else { %>
+                                <p class="semestre-empty">Sem disciplinas neste semestre.</p>
+                              <% } %>
+                            </section>
+                          <% }); %>
+                        </div>
+                      </td>
+                    </tr>
+                  <% }); %>
+                <% } %>
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <%- include('partials/sidebar', { userPerfil }) %>
+  </div>
+
+  <script>
+    function atualizarPaineisSemestre(cursoId) {
+      const detailRow = document.getElementById('curso-panels-' + cursoId);
+      if (!detailRow) return;
+
+      const panels = detailRow.querySelectorAll('[data-semestre-panel]');
+      panels.forEach(function (panel) {
+        const sem = panel.getAttribute('data-semestre-panel') || '';
+        const rows = detailRow.querySelectorAll('.disciplina-row[data-semestre="' + sem + '"]');
+        let hasVisible = false;
+
+        rows.forEach(function (row) {
+          if (row.style.display !== 'none') {
+            hasVisible = true;
+          }
+        });
+
+        panel.style.display = hasVisible ? 'block' : 'none';
+      });
+    }
+
+    function atualizarFiltrosDependentes() {
+      const cursoSelect = document.getElementById('search_plano_curso');
+      const discSelect = document.getElementById('search_plano_disc');
+      const semSelect = document.getElementById('search_plano_sem');
+
+      if (!cursoSelect || !discSelect || !semSelect) return;
+
+      const cursoSelecionado = cursoSelect.value.trim();
+      const todosRows = Array.from(document.querySelectorAll('.disciplina-row[data-disc-nome]'));
+
+      const rowsCurso = cursoSelecionado
+        ? todosRows.filter(function (row) {
+            const classes = Array.from(row.classList);
+            const cursoClass = classes.find(function (c) { return c.indexOf('curso-') === 0; });
+            if (!cursoClass) return false;
+            const header = document.getElementById('curso-header-' + cursoClass.replace('curso-', ''));
+            if (!header) return false;
+            return (header.dataset.cursoNome || '') === cursoSelecionado;
+          })
+        : todosRows;
+
+      const disciplinasMap = new Map();
+      const semestresSet = new Set();
+
+      rowsCurso.forEach(function (row) {
+        const discNome = row.dataset.discNome || '';
+        const discLabel = row.dataset.discLabel || row.dataset.discNome || '';
+        if (discNome !== '' && !disciplinasMap.has(discNome)) {
+          disciplinasMap.set(discNome, discLabel);
+        }
+        const sem = row.dataset.semestre || '';
+        if (sem === '1' || sem === '2') {
+          semestresSet.add(sem);
+        }
+      });
+
+      const valorDiscAtual = discSelect.value;
+      const valorSemAtual = semSelect.value;
+
+      discSelect.innerHTML = '<option value="">- Todas as disciplinas -</option>';
+      Array.from(disciplinasMap.entries())
+        .sort(function (a, b) { return a[1].localeCompare(b[1], 'pt'); })
+        .forEach(function (entry) {
+          const opt = document.createElement('option');
+          opt.value = entry[0];
+          opt.textContent = entry[1];
+          discSelect.appendChild(opt);
+        });
+
+      semSelect.innerHTML = '<option value="">- Todos os semestres -</option>';
+      ['1', '2'].forEach(function (sem) {
+        if (semestresSet.has(sem)) {
+          const opt = document.createElement('option');
+          opt.value = sem;
+          opt.textContent = sem + '.º semestre';
+          semSelect.appendChild(opt);
+        }
+      });
+
+      if (valorDiscAtual && disciplinasMap.has(valorDiscAtual)) {
+        discSelect.value = valorDiscAtual;
+      }
+
+      if (valorSemAtual && semestresSet.has(valorSemAtual)) {
+        semSelect.value = valorSemAtual;
+      }
+    }
+
+    function sincronizarCursosPlano() {
+      const headers = document.querySelectorAll('tr.curso-row[id^="curso-header-"]');
+
+      headers.forEach(function (header) {
+        const cursoId = header.id.replace('curso-header-', '');
+        const detailRow = document.getElementById('curso-panels-' + cursoId);
+        const rows = detailRow ? detailRow.querySelectorAll('.disciplina-row') : [];
+        const hasOpen = !!(detailRow && detailRow.classList.contains('open'));
+
+        rows.forEach(function (row) {
+          const isMatch = row.dataset.match !== '0';
+          row.style.display = hasOpen && isMatch ? '' : 'none';
+        });
+
+        if (detailRow) {
+          detailRow.style.display = hasOpen ? 'table-row' : 'none';
+        }
+
+        atualizarPaineisSemestre(cursoId);
+
+        header.classList.toggle('is-open', hasOpen);
+        const button = header.querySelector('.course-trigger');
+        if (button) {
+          button.setAttribute('aria-expanded', hasOpen ? 'true' : 'false');
+          const hint = button.querySelector('.course-hint');
+          if (hint) {
+            hint.textContent = hasOpen ? 'Ocultar disciplinas' : 'Inspecionar disciplinas';
+          }
+        }
+      });
+    }
+
+    function filtrarPlano() {
+      atualizarFiltrosDependentes();
+      const cursoField = document.getElementById('search_plano_curso');
+      const discField = document.getElementById('search_plano_disc');
+      const semField = document.getElementById('search_plano_sem');
+      if (!cursoField || !discField || !semField) return;
+
+      const termCurso = cursoField.value.trim();
+      const termDisc = discField.value.trim();
+      const termSem = semField.value.trim();
+      const headers = document.querySelectorAll('tr.curso-row[data-curso-nome]');
+      let visiveis = 0;
+
+      headers.forEach(function (header) {
+        const cursoNome = header.dataset.cursoNome || '';
+        const cursoId = header.id.replace('curso-header-', '');
+        const detailRow = document.getElementById('curso-panels-' + cursoId);
+        const discRows = detailRow ? detailRow.querySelectorAll('.disciplina-row') : [];
+
+        if (!termCurso && !termDisc && !termSem) {
+          header.style.display = '';
+          const aberto = !!(detailRow && detailRow.classList.contains('open'));
+          if (detailRow) {
+            detailRow.style.display = aberto ? 'table-row' : 'none';
+          }
+          discRows.forEach(function (r) {
+            r.dataset.match = '1';
+            r.style.display = aberto ? '' : 'none';
+          });
+          atualizarPaineisSemestre(cursoId);
+          visiveis++;
+          return;
+        }
+
+        const cursoMatch = !termCurso || cursoNome === termCurso;
+        let anyDiscMatch = false;
+
+        discRows.forEach(function (r) {
+          const semestreMatch = !termSem || (r.dataset.semestre || '') === termSem;
+          const discMatch = cursoMatch && semestreMatch && (!termDisc || (r.dataset.discNome || '') === termDisc);
+          r.dataset.match = discMatch ? '1' : '0';
+          r.style.display = discMatch ? '' : 'none';
+          if (discMatch) anyDiscMatch = true;
+        });
+
+        const show = cursoMatch && anyDiscMatch;
+        header.style.display = show ? '' : 'none';
+        if (detailRow) {
+          detailRow.style.display = show ? 'table-row' : 'none';
+          detailRow.classList.toggle('open', show);
+        }
+        atualizarPaineisSemestre(cursoId);
+        if (show) visiveis++;
+      });
+
+      const emptyNode = document.getElementById('sem-resultados-plano');
+      if (emptyNode) {
+        emptyNode.style.display = visiveis === 0 ? 'block' : 'none';
+      }
+    }
+
+    function toggleCurso(index, button) {
+      const detailRow = document.getElementById('curso-panels-' + index);
+      const header = document.getElementById('curso-header-' + index);
+      if (!detailRow) return;
+
+      const shouldOpen = !detailRow.classList.contains('open');
+      detailRow.classList.toggle('open', shouldOpen);
+      detailRow.style.display = shouldOpen ? 'table-row' : 'none';
+
+      const rows = detailRow.querySelectorAll('.disciplina-row');
+      for (let i = 0; i < rows.length; i++) {
+        const match = rows[i].dataset.match !== '0';
+        rows[i].style.display = shouldOpen && match ? '' : 'none';
+      }
+
+      atualizarPaineisSemestre(index);
+
+      if (header) {
+        header.classList.toggle('is-open', shouldOpen);
+      }
+
+      if (button) {
+        button.setAttribute('aria-expanded', shouldOpen ? 'true' : 'false');
+        const hint = button.querySelector('.course-hint');
+        if (hint) {
+          hint.textContent = shouldOpen ? 'Ocultar disciplinas' : 'Inspecionar disciplinas';
+        }
+      }
+    }
+
+    window.addEventListener('DOMContentLoaded', function () {
+      sincronizarCursosPlano();
+      atualizarFiltrosDependentes();
+
+      const params = new URLSearchParams(window.location.search);
+      const openCurso = params.get('open_curso');
+      if (openCurso) {
+        setTimeout(function () {
+          const detailRow = document.getElementById('curso-panels-' + openCurso);
+          const header = document.getElementById('curso-header-' + openCurso);
+          if (detailRow && !detailRow.classList.contains('open')) {
+            detailRow.classList.add('open');
+            detailRow.style.display = 'table-row';
+            if (header) header.classList.add('is-open');
+
+            const rows = detailRow.querySelectorAll('.disciplina-row');
+            rows.forEach(function (row) { row.style.display = ''; });
+
+            if (header) {
+              const button = header.querySelector('.course-trigger');
+              if (button) {
+                button.setAttribute('aria-expanded', 'true');
+                const hint = button.querySelector('.course-hint');
+                if (hint) hint.textContent = 'Ocultar disciplinas';
+              }
+            }
+          }
+        }, 100);
+      }
+    });
+  </script>
+</body>
+</html>

@@ -1,0 +1,87 @@
+<!doctype html>
+<html lang="pt">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>IPCA - Gestão</title>
+<link rel="stylesheet" href="/css/theme.css">
+</head>
+<body class='page-index'>
+<div class="container">
+  <%- include('partials/header') %>
+
+  <div class="main">
+    <div class="card">
+      <div class="nav nav-<%= user.grupo.toLowerCase() %>">
+        <% if (user.grupo === 'GESTOR' || user.grupo === 'ALUNO') { %>
+          <a href="/plano_estudos">Plano de Estudos</a>
+        <% } %>
+        <% if (['ALUNO', 'FUNCIONARIO'].includes(user.grupo)) { %>
+          <a href="/perfil">Perfil</a>
+        <% } %>
+        <% if (user.grupo === 'GESTOR') { %>
+          <a href="/perfil_admin">Perfil</a>
+          <a href="/admin/criar-admin">Criar Conta Administrativa</a>
+          <a href="/alunos_admin">Utilizadores</a>
+          <a href="/cursos">Cursos</a>
+          <a href="/disciplinas">Disciplinas</a>
+          <a href="/admin/matriculas">Matrículas</a>
+          <a href="/pautas">Pautas</a>
+        <% } else if (user.grupo === 'FUNCIONARIO') { %>
+          <a href="/pautas">Pautas de Avaliação</a>
+        <% } else if (user.grupo === 'ALUNO') { %>
+          <a href="/matriculas">Matrículas</a>
+          <a href="/pautas">Pautas</a>
+        <% } %>
+      </div>
+    </div>
+
+    <% if (user.grupo === 'ALUNO') { %>
+    <div class="card">
+      <h3 class="section-title">Os teus Cursos</h3>
+      <% if (typeof cursos_aluno !== 'undefined' && cursos_aluno.length > 0) { %>
+        <ul class="cursos-list">
+          <% cursos_aluno.forEach(curso => { %>
+            <li><%= curso.nome %></li>
+          <% }); %>
+        </ul>
+      <% } else { %>
+        <p class="muted-empty-text">Não estás matriculado em nenhum curso.</p>
+      <% } %>
+    </div>
+    <% } %>
+  </div>
+
+  <%- include('partials/sidebar') %>
+  <footer>&copy; <%= new Date().getFullYear() %> IPCA - Gestão de Cursos. Todos os direitos reservados.</footer>
+</div>
+<script>
+(function () {
+  if (document.getElementById('global-back-to-top')) return;
+  const btn = document.createElement('button');
+  btn.type = 'button';
+  btn.id = 'global-back-to-top';
+  btn.className = 'back-to-top';
+  btn.setAttribute('aria-label', 'Voltar ao topo');
+  btn.setAttribute('title', 'Voltar ao topo');
+  const icon = document.createElement('img');
+  icon.className = 'back-to-top-icon';
+  icon.src = '/img/seta.png';
+  icon.alt = '';
+  icon.setAttribute('aria-hidden', 'true');
+  btn.appendChild(icon);
+  function toggleVisibility() {
+    btn.classList.toggle('is-visible', window.scrollY > 420);
+  }
+  btn.addEventListener('click', function () {
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  });
+  document.addEventListener('DOMContentLoaded', function () {
+    document.body.appendChild(btn);
+    toggleVisibility();
+  });
+  window.addEventListener('scroll', toggleVisibility, { passive: true });
+})();
+</script>
+</body>
+</html>

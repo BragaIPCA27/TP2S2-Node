@@ -1,0 +1,27 @@
+<!DOCTYPE html>
+<html lang="pt-PT">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Erro | Sistema de Gestão</title>
+  <link rel="stylesheet" href="/css/theme.css">
+</head>
+<body class="page-error">
+  <div class="container">
+    <div class="header">
+      <h1>⚠️ Erro</h1>
+    </div>
+
+    <div style="margin-top: 40px;">
+      <div class="alert err" style="text-align: center; padding: 30px; font-size: 1.1rem;">
+        <%= message || 'Ocorreu um erro inesperado' %>
+      </div>
+      
+      <div style="text-align: center; margin-top: 30px;">
+        <a href="/" class="back-btn">← Voltar ao Dashboard</a>
+      </div>
+    </div>
+  </div>
+  <script src="/js/dynamic-nav.js"></script>
+</body>
+</html>

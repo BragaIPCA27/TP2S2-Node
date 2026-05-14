@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="pt">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Disciplinas do Curso</title>
+  <link rel="stylesheet" href="/css/theme.css">
+</head>
+<body class="page-curso-disciplinas">
+  <div class="container">
+    <div class="card">
+      <% if (curso) { %>
+        <h1><%= curso.nome || curso.Nome || '' %></h1>
+        <% var descricao = curso.descricao || ''; %>
+        <% if (descricao !== '') { %>
+          <p class="descricao"><%= descricao %></p>
+        <% } %>
+
+        <h2 class="section-title">Disciplinas deste curso</h2>
+        <% if (disciplinas && disciplinas.length > 0) { %>
+          <ul>
+            <% disciplinas.forEach(function(disciplina) { %>
+              <li><%= disciplina.nome %></li>
+            <% }); %>
+          </ul>
+        <% } else { %>
+          <p class="empty">Este curso ainda não tem disciplinas associadas.</p>
+        <% } %>
+      <% } else { %>
+        <h1>Curso não encontrado</h1>
+        <p class="empty"><%= error || 'O curso selecionado não existe ou foi removido.' %></p>
+      <% } %>
+
+      <a class="back-btn" href="/auth/login">← Voltar ao login</a>
+    </div>
+  </div>
+  <script src="/js/dynamic-nav.js"></script>
+</body>
+</html>
